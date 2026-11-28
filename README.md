@@ -220,7 +220,7 @@ without a token uses the `worker_id` form field. Switch it to `required` only
 after the notice wording passes privacy review, Priyanka's release build
 reaches every phone in use with confirmation from each site, and the server
 sees no unsigned checks for three working days in a row. Track these gates
-and the three remaining P5 decisions in the
+and the remaining P5 dashboard work in the
 [release checklist](docs/release-checklist.md); see
 [the cutover procedure](docs/auth-api.md#5-changes-to-existing-endpoints)
 for dashboard overrides and rollback. Set `PPB_COOKIE_SECURE=false` only

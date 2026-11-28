@@ -504,10 +504,11 @@ decisions, owners and completion evidence:
    passes, Priyanka prepares the release build, where "PPB Check" and the
    new icon first appear on the phone. Wording-only changes are server
    changes and need no app update (`docs/checks-api.md` §5).
-2. **P5 stays unfinished** until the last three decisions are recorded:
-   confirmations on Reset password, Reset PIN and Deactivate; editing your
-   own name; and requirement order in the job matrix. Complete and verify
-   any resulting changes before marking P5 finished.
+2. **P5 stays unfinished** until decisions 7 and 8 (`docs/admin-api.md`
+   §12: confirmations before Reset password, Reset PIN and Deactivate, and
+   editing your own name) are built in the dashboard and verified, and the
+   mock backend sorts requirements like the server. Requirement order
+   (decision 9) is done.
 3. **P7 cutover waits on item 1 and rollout.** Keep worker login optional
    until every phone in use has the release build, each site confirms it,
    and there are no unsigned checks for three working days in a row. Then

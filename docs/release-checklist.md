@@ -6,13 +6,13 @@ Record the decision or verification evidence before checking an item off.
 | Gate | Current status | Completion condition |
 |---|---|---|
 | Privacy review and app release (P3/P6) | Blocked on notice wording approval | The company privacy reviewer approves the wording, then Priyanka prepares the release build |
-| Dashboard completion (P5) | Open: three decisions | All three decisions below are recorded and any resulting changes are implemented and verified |
+| Dashboard completion (P5) | Decided; dashboard work open | Confirmations and editing your own name are built in the dashboard, the mock backend sorts like the server, and all are verified |
 | Required worker login (P7) | Built; cutover pending | The release build is on every phone in use, each site confirms it, and there are no unsigned checks for three working days in a row |
 
 The release sequence is: privacy approval, Priyanka's release build, rollout
 to every phone, then the P7 cutover once its observation condition is met.
-The P5 decisions can be resolved while privacy review is pending; they are
-the remaining gate for marking the dashboard phase finished.
+The P5 dashboard work can go on while privacy review is pending; it is the
+remaining gate for marking the dashboard phase finished.
 
 ## 1. Privacy review and app release
 
@@ -21,6 +21,9 @@ check.** The notice and its review requirement are in
 [checks-api.md §5](checks-api.md#5-consent-mobile-app) and
 [§10, point 1](checks-api.md#10-decisions-on-the-review-questions).
 
+- [ ] The brief ([privacy-check-brief.md](privacy-check-brief.md)) is sent to
+  the company privacy reviewer. Send it once #54 (the notice names admins)
+  is merged, so the brief and the app match. Record who and when below.
 - [ ] Any requested wording changes are applied to the contract and the
   server notice, with a new notice version as required by §5; record the
   approved version. Wording-only changes are server changes and need no
@@ -28,6 +31,14 @@ check.** The notice and its review requirement are in
   If no wording change is needed, record that.
 - [ ] The company privacy reviewer approves the exact notice wording.
   Record the reviewer, date and approval reference below.
+- [ ] Before the release build, record what it needs (Harshit, with
+  Priyanka): who owns the Expo (EAS) project; the iOS bundle identifier and
+  Android package name (`mobile/app.json` has neither yet, and they are hard
+  to change once the app is out); how the build reaches phones (iPhones need
+  an Apple Developer account, then TestFlight or ad hoc; Android, an APK or
+  Play's internal testing); and the server address it uses. A release build
+  may refuse the plain `http://` that Expo Go allows, so the server likely
+  needs HTTPS before the rollout.
 - [ ] After approval, **Priyanka prepares the release build** with login,
   the photo notice, the name **PPB Check** and the new icon.
 - [ ] Verify the installed release build: the name and icon, sign-in,
@@ -40,26 +51,30 @@ not complete this release-build verification.
 
 | Evidence | Record |
 |---|---|
+| Brief sent to the reviewer (who, date) | Pending |
 | Privacy reviewer, approval date and reference | Pending |
 | Approved notice version / wording change reference | Pending |
+| Release build needs (EAS owner, app identifiers, distribution, server address) | Pending |
 | Release build identifier and verification result | Pending |
 
 ## 2. Dashboard decisions — P5
 
-These are the **last three open P5 decisions**, for Harshit to decide.
-Record each answer and its decision reference; none is decided here.
+The last three P5 decisions, made by Harshit and recorded in
+[admin-api.md §12](admin-api.md#12-decisions-on-the-review-questions), points
+7–9 (#53).
 
 | Decision | Answer / reference |
 |---|---|
-| Should Reset password, Reset PIN and Deactivate ask for confirmation first? Record the answer for each action. | Pending |
-| Can a dashboard user edit their own name? | Pending |
-| What order should the job matrix save and display the requirements in? | Pending |
+| Should Reset password, Reset PIN and Deactivate ask for confirmation first? | **Yes,** all three, for users and workers. Reactivate and Edit don't (§12, 7) |
+| Can a dashboard user edit their own name? | **Yes.** Their role, site and active flag stay locked (§12, 8) |
+| What order should the job matrix save and display the requirements in? | **Head to toe,** kept by the server (§12, 9) |
 
-- [ ] All three answers are recorded.
-- [ ] Any resulting contract changes go through a PR updating
-  [admin-api.md](admin-api.md); implement and verify the agreed behavior.
-- [ ] Mark P5 finished in the roadmap only after the decisions and any
-  resulting work are complete.
+- [x] All three answers are recorded.
+- [x] The contract changes are merged in [admin-api.md](admin-api.md) (#53).
+- [x] Requirement order is built in the server, with migration `0006` (#53).
+- [ ] The confirmations and editing your own name are built in the dashboard,
+  and the mock backend sorts requirements like the server; verify them.
+- [ ] Mark P5 finished in the roadmap only after that work is complete.
 
 ## 3. Required worker login — P7
 
