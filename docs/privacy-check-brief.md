@@ -1,0 +1,119 @@
+# Privacy check: the photo notice in the PPB Check app
+
+For: whoever handles privacy for the company
+From: Harshit (PPB project owner)
+Status: waiting for the privacy check. Nothing goes out in an app release
+until it passes (`docs/checks-api.md` §10, point 1).
+
+## What we're asking
+
+Please check that the notice below tells workers truthfully and clearly what
+happens to their photos, and say either:
+
+- **it passes as it is,** or
+- **what to change.** The text comes from our server, so a change of wording
+  doesn't need a new version of the app.
+
+The questions at the end are the points we're least sure about.
+
+## The notice, as a worker sees it
+
+The app shows it after a worker signs in and sets their own PIN, before the
+main screens. It is shown again whenever its wording changes, including when
+a retention period changes.
+
+> Photos from your PPE checks are kept on the company's server for up to
+> 90 days, so your site's supervisors and the system's administrators can
+> review checks. When the app can't tell from the photo alone, it is also
+> sent to Google's Gemini service to check it. Ask your supervisor if you
+> want your photos deleted.
+>
+> Can we also keep your photos for up to 730 days to improve the PPE
+> detector? You can change this in Settings at any time.
+>
+> [ No / Yes switch, set to **No** ] **Continue**
+
+The two periods are filled in from the server's settings (90 and 730 days
+today).
+
+## What the system actually does
+
+**Taking and keeping photos**
+- The worker is photographed to check their safety equipment (hard hat, vest,
+  gloves and so on) for the job they're doing.
+- The server keeps a photo only once the worker has answered the notice.
+  A check made before that, or without signing in, is recorded without its
+  photo. If the app can't fetch the notice, checks still work and no photo is
+  kept for a worker who has never answered.
+- Once a worker has answered **any** version, photos keep being saved while a
+  newer version is waiting for their answer.
+- Location (GPS) data is removed from a photo before it is stored. Other
+  camera details in the file are left as they are.
+- **The worker's phone also keeps copies.** The app's History screen lists
+  the last 100 checks, pointing to photos held in the app's temporary storage
+  on that phone. Signing out doesn't clear them, and deleting photos on the
+  server doesn't remove them.
+
+**Who sees them**
+- Dashboard **admins (every site)** and the **supervisors of the worker's
+  site**. Workers can't see anyone else's checks. Opening a photo isn't
+  logged; restricting who can open it is the control.
+- Whoever has access to the server itself could read the stored files.
+
+**Google Gemini**
+- When the detector isn't sure, a copy of the photo is sent to Google's API
+  for a second opinion. This is switched on by default, and an admin can
+  switch it off.
+- The copy sent is re-saved (and shrunk if large), without location or other
+  camera details. It still shows the person.
+- Explanations of a failed check send Gemini text only, never the photo.
+
+**How long**
+- 90 days after the check, or 730 days with the worker's "Yes". The server
+  deletes expired photos once a day.
+- The periods **in force today** apply to every stored photo. If an admin
+  changes a period, it also applies to photos taken under the earlier notice,
+  including before the worker has seen the new one.
+- Withdrawing a "Yes" (in Settings) puts the worker's earlier photos back
+  under the 90-day rule, and none of them is exported for training again.
+
+**Training**
+- Photos with a "Yes" can be exported, by a command on the server, into a
+  training folder. Each one comes with the safety findings (including any
+  supervisor's decision), the job, the time and the check's number, but no
+  worker ID or name. The photo itself shows
+  the person, and the check's number can be matched back in the database.
+
+**Deletion and records**
+- The worker asks their supervisor, and an admin deletes all of that worker's
+  photos from the dashboard. The check records (the verdicts) stay.
+- Each answer to the notice is recorded with the version the worker saw.
+  Answers, reviews, deletions and exports are written to an audit log.
+- A developer setting that saves every upload exactly as received is off by
+  default, and must stay off in real use.
+
+## Questions for you
+
+1. **Copies already used for training.** After a worker withdraws, a copy
+   already exported for training (and anything a model learned from it)
+   isn't removed. Does the notice need to say so?
+2. **Where training happens.** Training may run on a rented cloud computer,
+   so exported photos may leave the company's server. Does the notice need to
+   say where photos are processed?
+3. **Copies on the phone.** Does the notice need to mention them, or should
+   the app delete them (for example on sign-out)?
+4. **Changed periods.** Is it acceptable that a longer period applies to
+   photos already stored, before the worker has answered the new notice? If
+   not, we can change how the system applies it.
+5. **Google.** Should the notice say more about Google's handling of the
+   photo (for example, whether Google uses it to train its own models, under
+   the terms we have with Google)?
+6. **The law that applies,** for the country where the app is used: does it
+   require anything the notice doesn't cover? For example, a named contact
+   for privacy questions, or a way to complain.
+7. **Reading level and language.** Site workers may not read English well.
+   Is one English version enough, or does it need translations?
+
+Please send your answer, or the changes you want, to Harshit. Wording changes
+go into the server (`src/checks/consent.py`), and the app shows the new
+version to each worker.
