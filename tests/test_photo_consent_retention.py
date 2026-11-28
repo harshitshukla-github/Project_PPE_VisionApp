@@ -169,7 +169,9 @@ class TestTheNotice:
         body = consent(client, bearer)
         notice = body["notice"]
         assert notice["version"] == 1
-        assert "for up to 90 days, so supervisors at your site can review checks" in notice["text"]
+        # Everyone who can see the photo is named (§10, 13).
+        assert ("for up to 90 days, so your site's supervisors and the system's administrators "
+                "can review checks") in notice["text"]
         assert "Gemini" in notice["text"] and "Ask your supervisor" in notice["text"]
         assert notice["training_question"].startswith("Can we also keep your photos for up to "
                                                        "730 days")
