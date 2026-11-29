@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ADMIN_SESSION, fail, headersOf, mockApi, noContent, ok } from "../testing/mockApi";
+import { ADMIN_SESSION, MUST_CHANGE_SESSION, fail, headersOf, mockApi, noContent, ok } from "../testing/mockApi";
 import {
   ApiError,
   REQUEST_TIMEOUT_MS,
@@ -10,6 +10,7 @@ import {
   logout,
   resetClientState,
   setSessionEndedHandler,
+  signedInUser,
 } from "./client";
 
 beforeEach(() => resetClientState());
@@ -84,6 +85,33 @@ describe("CSRF token (auth-api §6)", () => {
     await changePassword("old", "new");
 
     expect(headersOf(fetchMock, 2)["X-CSRF-Token"]).toBeUndefined();
+  });
+});
+
+describe("the signed-in user, as the in-browser stand-in sees it", () => {
+  it("is no longer on a temporary password once the change is saved", async () => {
+    mockApi({
+      "POST /api/v1/auth/login": () => ok(MUST_CHANGE_SESSION),
+      "POST /api/v1/auth/password": () => noContent(),
+    });
+    await login("admin@example.com", "temporary pw");
+    expect(signedInUser()?.must_change_password).toBe(true);
+
+    await changePassword("temporary pw", "a long new passphrase");
+
+    expect(signedInUser()?.must_change_password).toBe(false);
+  });
+
+  it("still is when the change is refused", async () => {
+    mockApi({
+      "POST /api/v1/auth/login": () => ok(MUST_CHANGE_SESSION),
+      "POST /api/v1/auth/password": () => fail(422, { detail: "Too short.", code: "weak_password" }),
+    });
+    await login("admin@example.com", "temporary pw");
+
+    await expect(changePassword("temporary pw", "short")).rejects.toMatchObject({ code: "weak_password" });
+
+    expect(signedInUser()?.must_change_password).toBe(true);
   });
 });
 

@@ -605,6 +605,9 @@ select[aria-invalid="true"] {
 
 .overlay {
   position: fixed;
+  /* Above everything on the page. Without it, anything that forms its own layer (a faded
+     inactive row, a disabled button, a sticky note) painted over the dialog and took its clicks. */
+  z-index: 10;
   inset: 0;
   display: grid;
   place-items: center;
