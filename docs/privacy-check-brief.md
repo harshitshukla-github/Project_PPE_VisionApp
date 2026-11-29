@@ -49,10 +49,11 @@ today).
   newer version is waiting for their answer.
 - Location (GPS) data is removed from a photo before it is stored. Other
   camera details in the file are left as they are.
-- **The worker's phone also keeps copies.** The app's History screen lists
-  the last 100 checks, pointing to photos held in the app's temporary storage
-  on that phone. Signing out doesn't clear them, and deleting photos on the
-  server doesn't remove them.
+- **On the worker's phone,** the app takes photos with the camera only; it
+  doesn't let a worker pick an existing photo from the phone's gallery. Once
+  a check's result has been shown, the app deletes its own copy of the
+  photo. The app's History keeps the last 100 results (the verdict, what was
+  found or missing, the job and the time), without their photos.
 
 **Who sees them**
 - Dashboard **admins (every site)** and the **supervisors of the worker's
@@ -81,8 +82,8 @@ today).
 - Photos with a "Yes" can be exported, by a command on the server, into a
   training folder. Each one comes with the safety findings (including any
   supervisor's decision), the job, the time and the check's number, but no
-  worker ID or name. The photo itself shows
-  the person, and the check's number can be matched back in the database.
+  worker ID or name. The photo itself shows the person, and the check's
+  number can be matched back in the database.
 
 **Deletion and records**
 - The worker asks their supervisor, and an admin deletes all of that worker's
@@ -100,18 +101,16 @@ today).
 2. **Where training happens.** Training may run on a rented cloud computer,
    so exported photos may leave the company's server. Does the notice need to
    say where photos are processed?
-3. **Copies on the phone.** Does the notice need to mention them, or should
-   the app delete them (for example on sign-out)?
-4. **Changed periods.** Is it acceptable that a longer period applies to
+3. **Changed periods.** Is it acceptable that a longer period applies to
    photos already stored, before the worker has answered the new notice? If
    not, we can change how the system applies it.
-5. **Google.** Should the notice say more about Google's handling of the
+4. **Google.** Should the notice say more about Google's handling of the
    photo (for example, whether Google uses it to train its own models, under
    the terms we have with Google)?
-6. **The law that applies,** for the country where the app is used: does it
+5. **The law that applies,** for the country where the app is used: does it
    require anything the notice doesn't cover? For example, a named contact
    for privacy questions, or a way to complain.
-7. **Reading level and language.** Site workers may not read English well.
+6. **Reading level and language.** Site workers may not read English well.
    Is one English version enough, or does it need translations?
 
 Please send your answer, or the changes you want, to Harshit. Wording changes
