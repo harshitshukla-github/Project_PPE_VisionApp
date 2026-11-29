@@ -50,20 +50,9 @@ export function isOwnPhotoCopy(uri: string): boolean {
 export function deletePhotoCopy(uri: string | null | undefined): void {
   if (!uri) return;
   try {
-    if (!isOwnPhotoCopy(uri)) {
-      // TEMP (#57 phone test): remove once iOS and Android are checked.
-      if (__DEV__) console.log(`[photo-check] not the app's copy, left alone: ${uri} | cache: ${Paths.cache.uri}`);
-      return;
-    }
+    if (!isOwnPhotoCopy(uri)) return;
     const file = new File(uri);
-    const existedBefore = file.exists;
-    if (existedBefore) file.delete();
-    // TEMP (#57 phone test): remove once iOS and Android are checked.
-    if (__DEV__) {
-      console.log(
-        `[photo-check] ${uri.split("/").slice(-2).join("/")}: existed before ${existedBefore}, exists now ${new File(uri).exists}`,
-      );
-    }
+    if (file.exists) file.delete();
   } catch {
     // Already gone, or the cache was cleared: nothing left to delete.
   }
@@ -93,7 +82,5 @@ export function sweepPhotoCopies(): number {
       // The folder can't be read: try again at the next start.
     }
   }
-  // TEMP (#57 phone test): remove once iOS and Android are checked.
-  if (__DEV__) console.log(`[photo-check] start-up sweep deleted ${deleted} | cache: ${Paths.cache.uri}`);
   return deleted;
 }
