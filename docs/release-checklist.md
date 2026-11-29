@@ -21,9 +21,18 @@ check.** The notice and its review requirement are in
 [checks-api.md §5](checks-api.md#5-consent-mobile-app) and
 [§10, point 1](checks-api.md#10-decisions-on-the-review-questions).
 
+- [ ] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
+  next item). Once a check's result has been shown, the app deletes its own
+  copy, only from its own cache, never a gallery original. History keeps the
+  results without their photos.
+- [ ] **Picking a photo from the gallery is development-only** (the same
+  PR). The Capture screen shows it only when `__DEV__` is true, so a release
+  build takes photos with the camera only: a worker can't submit an old
+  photo, or someone else's, and the app never asks for gallery access.
 - [ ] The brief ([privacy-check-brief.md](privacy-check-brief.md)) is sent to
-  the company privacy reviewer. Send it once #54 (the notice names admins)
-  is merged, so the brief and the app match. Record who and when below.
+  the company privacy reviewer. Send it once the two items above are merged,
+  so the brief describes the app the reviewer is approving (the notice
+  already names admins, #54). Record who and when below.
 - [ ] Any requested wording changes are applied to the contract and the
   server notice, with a new notice version as required by §5; record the
   approved version. Wording-only changes are server changes and need no
