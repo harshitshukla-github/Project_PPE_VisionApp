@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import CheckResultView from "../src/components/CheckResultView";
@@ -9,10 +10,17 @@ import { useSession } from "../src/context/SessionContext";
  *
  * Renders the last POST /compliance/check response from SessionContext via
  * the shared CheckResultView, plus a "Check again" loop back to Capture.
+ *
+ * The photo is shown here with its boxes while the worker reads the result.
+ * Leaving the screen ("Check again", Back, or signing out) deletes the app's
+ * copy (docs/release-checklist.md §1); History keeps the result only.
  */
 export default function ResultScreen() {
   const router = useRouter();
-  const { lastCheck, lastImageUri } = useSession();
+  const { lastCheck, lastImageUri, releasePhoto } = useSession();
+
+  // On leaving. releasePhoto is the same function every render, so this runs only then.
+  useEffect(() => releasePhoto, [releasePhoto]);
 
   if (!lastCheck) {
     return (

@@ -133,3 +133,43 @@ describe("ResultScreen", () => {
     expect(mockReplace).toHaveBeenCalledWith("/capture");
   });
 });
+
+describe("the photo on Result (docs/release-checklist.md §1)", () => {
+  // The in-memory stand-in in mobile/__mocks__/expo-file-system.js.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { __files, __CACHE_URI } = require("expo-file-system") as { __files: Set<string>; __CACHE_URI: string };
+  const PHOTO = `${__CACHE_URI}Camera/shot.jpg`;
+
+  function SeedPhoto() {
+    const { recordCheck } = useSession();
+    useEffect(() => {
+      recordCheck(FAIL_RESULT, PHOTO);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return null;
+  }
+
+  /** Result inside the app, or the app after the worker has left Result. */
+  const app = (onResult: boolean) => (
+    <SessionProvider>
+      <SeedPhoto />
+      {onResult ? <ResultScreen /> : <Text>CAPTURE-STUB</Text>}
+    </SessionProvider>
+  );
+
+  beforeEach(() => __files.clear());
+
+  it("is shown while the worker reads the result, and deleted once they leave", async () => {
+    await render(app(true));
+    // Taken after start-up, as on a phone: the start-up sweep has already run by now.
+    __files.add(PHOTO);
+    expect(await screen.findByTestId("check-result-photo")).toBeTruthy();
+
+    await screen.rerender(app(true)); // the app re-rendering isn't leaving
+    expect(__files.has(PHOTO)).toBe(true);
+
+    await screen.rerender(app(false));
+    expect(screen.getByText("CAPTURE-STUB")).toBeTruthy();
+    expect(__files.has(PHOTO)).toBe(false);
+  });
+});

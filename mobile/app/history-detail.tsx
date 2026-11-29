@@ -4,7 +4,11 @@ import { StyleSheet, Text, View } from "react-native";
 import CheckResultView from "../src/components/CheckResultView";
 import { useSession } from "../src/context/SessionContext";
 
-/** History detail screen — Phase 4. Renders one past entry via CheckResultView. */
+/**
+ * History detail screen — Phase 4. Renders one past entry via CheckResultView,
+ * without a photo: the app keeps none once a check is over
+ * (docs/release-checklist.md §1).
+ */
 export default function HistoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { history } = useSession();
@@ -19,7 +23,7 @@ export default function HistoryDetailScreen() {
     );
   }
 
-  return <CheckResultView result={entry.result} imageUri={entry.imageUri} />;
+  return <CheckResultView result={entry.result} imageUri={null} />;
 }
 
 const styles = StyleSheet.create({
