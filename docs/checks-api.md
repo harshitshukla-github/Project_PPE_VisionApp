@@ -3,8 +3,10 @@
 **Status: agreed (draft 2, with the decisions in §10, approved in PR #34).
 The backend, the dashboard and the app are built against it from here.** Any
 change after that goes through a pull request that edits this file first.
-The photo notice's wording (§5) goes past whoever handles privacy for the
-company before it ships in an app release.
+No app release until the photo notice's wording (§5) passes the company's
+privacy check. After approval, Priyanka prepares the release build; track
+the approval, build and rollout in the [release checklist](release-checklist.md).
+Wording-only changes are server changes and need no app update (§5).
 
 This is the contract that `docs/admin-api.md` §10 promised: every check is
 stored with the worker's photo, supervisors review the checks the system
@@ -252,7 +254,8 @@ the photo, because they need different things from the worker (§10, 1):
 1. **Checking and reviewing.** Every check needs the photo. When the
    detector can't settle a check, the photo is also sent to Google (Gemini)
    for a second opinion, as it is today; the explanation on a `FAIL` sends
-   Gemini only text. Supervisors may look at the photo for the time in §6.
+   Gemini only text. Supervisors of the worker's site, and admins, may look
+   at the photo for the time in §6.
    This is how the system works, so the app **tells** the worker; there is
    nothing to agree to.
 2. **Training future models.** Keeping a worker's photos longer, to train on
@@ -295,13 +298,14 @@ advice.
 - Every version's words are kept, so the `version` in a `worker.consent`
   audit entry still says what that worker read. Answering the same version
   with the same choice again changes nothing and writes no entry.
-- First wording, pending the privacy check (the periods come from §6):
+- The wording, pending the privacy check (the periods come from §6; it names
+  everyone who can see a photo, §10, 13):
 
   > Photos from your PPE checks are kept on the company's server for up to
-  > {photo_review_days} days, so supervisors at your site can review checks.
-  > When the app can't tell from the photo alone, it is also sent to Google's
-  > Gemini service to check it. Ask your supervisor if you want your photos
-  > deleted.
+  > {photo_review_days} days, so your site's supervisors and the system's
+  > administrators can review checks. When the app can't tell from the photo
+  > alone, it is also sent to Google's Gemini service to check it. Ask your
+  > supervisor if you want your photos deleted.
   >
   > Can we also keep your photos for up to {photo_training_days} days to
   > improve the PPE detector? You can change this in Settings at any time.
@@ -510,3 +514,10 @@ Answered in Harshit's review of draft 2 (PR #34), and adopted above. Items
 12. **Erasing a worker completely: not now.** Deleting their photos covers
     the request expected. Anonymising their check records can come later, as
     a CLI command, if a request needs it.
+
+Decided by Harshit before the privacy check:
+
+13. **The notice names admins** (§5). Admins can see every site's photos
+    (§1), and the first wording said only that supervisors at the worker's
+    site review checks. The changed words make a new notice version, so a
+    worker who answered the old one is shown it again.

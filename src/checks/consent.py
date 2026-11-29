@@ -33,9 +33,9 @@ from src.db.models import Check, ConsentNotice, Worker
 
 NOTICE_TEXT = (
     "Photos from your PPE checks are kept on the company's server for up to "
-    "{review_days} days, so supervisors at your site can review checks. When the app can't "
-    "tell from the photo alone, it is also sent to Google's Gemini service to check it. Ask "
-    "your supervisor if you want your photos deleted."
+    "{review_days} days, so your site's supervisors and the system's administrators can "
+    "review checks. When the app can't tell from the photo alone, it is also sent to Google's "
+    "Gemini service to check it. Ask your supervisor if you want your photos deleted."
 )
 TRAINING_QUESTION = (
     "Can we also keep your photos for up to {training_days} days to improve the PPE detector? "
