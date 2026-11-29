@@ -490,7 +490,7 @@ LOG_LEVEL=INFO
 | P2    | FastAPI inference server + compliance API             | ✅ Complete  |
 | P3    | React Native mobile app (camera + upload)             | ✅ Complete — tested on a phone with login and checks; app icon (#38); on Expo SDK 58 (#47), the only SDK the App Store's Expo Go runs; the photo notice and the name "PPB Check" merged (#45, see P6). The name and icon show only in a real build, since Expo Go shows its own. Open: the app release, which waits for the privacy check of the notice wording |
 | P4    | Gemini explanations + second opinion on NEEDS_REVIEW  | ✅ Complete  |
-| P5    | Job PPE Matrix in PostgreSQL + admin dashboard (React + Vite) | 🔄 Finishing — matrix in Postgres, admin API (`docs/admin-api.md`), dashboard pages served at `/admin/`, and the re-test fixes all done; checked in a real browser on `localhost` and a LAN address; the review follow-ups merged (#32). The three open points are decided (`docs/admin-api.md` §12, 7–9): a confirmation before Reset password, Reset PIN and Deactivate; you may edit your own name; each job's equipment is kept head to toe by the server (done, with migration `0006`). Open: the first two in the dashboard, and the mock backend sorting the same way |
+| P5    | Job PPE Matrix in PostgreSQL + admin dashboard (React + Vite) | ✅ Complete — matrix in Postgres, admin API (`docs/admin-api.md`), dashboard pages served at `/admin/`, and the re-test fixes all done; checked in a real browser on `localhost` and a LAN address; the review follow-ups merged (#32). The last three decisions (`docs/admin-api.md` §12, 7–9) are built: each job's equipment kept head to toe by the server (#53, migration `0006`); in the dashboard, a confirmation before Reset password, Reset PIN and Deactivate, editing your own name, and the mock backend sorting like the server (#55). Checked in a browser against the real server |
 | P6    | Checks, worker photos and supervisor review (photos kept for model training) | ✅ Built — backend, dashboard and app, against `docs/checks-api.md`. Backend (#39, #41, #42): every check stored, its photo kept once the worker has answered the notice (location removed); the dashboard's checks endpoints (list, photo, review, deleting a worker's photos); the notice and consent endpoints; retention of 90 / 730 days with a daily purge by the server; `cli.py photos delete \| purge \| export --consented`. Dashboard: the Checks pages (#40, checked against the real endpoints; one request per filter change, #46). Contract: a photo is kept only once the notice is answered (#44). App: the photo notice after sign-in and the training choice in Settings (#45). Phone tests with Expo Go on SDK 58: the full plan on an iPhone (sign-in, the PIN change, the notice, checks keeping their photos, and a newer notice found in Settings: shown there on "No"; Back after answering went to Home, without answering to the full-screen notice), and Harshit's own (sign-in with an issued PIN, the PIN change, the notice, a check keeping its photo). Before an app release: the notice wording passes the privacy check (`docs/checks-api.md` §10, point 1) |
 | P7    | Login: admin & supervisor accounts, worker login (built into FastAPI; contract `docs/auth-api.md`) | ✅ Built (backend, app, dashboard login) — switch to `PPB_WORKER_AUTH=required` per `docs/auth-api.md` §5 pending |
 | P8    | Live video mode                                       | ⬜ Future    |
@@ -504,11 +504,11 @@ decisions, owners and completion evidence:
    passes, Priyanka prepares the release build, where "PPB Check" and the
    new icon first appear on the phone. Wording-only changes are server
    changes and need no app update (`docs/checks-api.md` §5).
-2. **P5 stays unfinished** until decisions 7 and 8 (`docs/admin-api.md`
-   §12: confirmations before Reset password, Reset PIN and Deactivate, and
-   editing your own name) are built in the dashboard and verified, and the
-   mock backend sorts requirements like the server. Requirement order
-   (decision 9) is done.
+2. **P5 is finished.** Decisions 7–9 (`docs/admin-api.md` §12) are built
+   and verified: requirement order on the server (#53), and in the dashboard
+   the confirmations before Reset password, Reset PIN and Deactivate,
+   editing your own name, and the mock backend's head-to-toe sort (#55).
+   Nothing is left for this gate.
 3. **P7 cutover waits on item 1 and rollout.** Keep worker login optional
    until every phone in use has the release build, each site confirms it,
    and there are no unsigned checks for three working days in a row. Then

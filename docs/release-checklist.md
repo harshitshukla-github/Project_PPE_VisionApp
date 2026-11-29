@@ -1,18 +1,18 @@
 # PPB Check — release checklist
 
-The three open gates from the [roadmap](../agents.md#14-phased-roadmap).
-Record the decision or verification evidence before checking an item off.
+The three completion gates from the [roadmap](../agents.md#14-phased-roadmap):
+P5 is done; the privacy review and the P7 cutover are open. Record the
+decision or verification evidence before checking an item off.
 
 | Gate | Current status | Completion condition |
 |---|---|---|
 | Privacy review and app release (P3/P6) | Blocked on notice wording approval | The company privacy reviewer approves the wording, then Priyanka prepares the release build |
-| Dashboard completion (P5) | Decided; dashboard work open | Confirmations and editing your own name are built in the dashboard, the mock backend sorts like the server, and all are verified |
+| Dashboard completion (P5) | Done (#53, #55) | Confirmations and editing your own name are built in the dashboard, the mock backend sorts like the server, and all are verified |
 | Required worker login (P7) | Built; cutover pending | The release build is on every phone in use, each site confirms it, and there are no unsigned checks for three working days in a row |
 
 The release sequence is: privacy approval, Priyanka's release build, rollout
 to every phone, then the P7 cutover once its observation condition is met.
-The P5 dashboard work can go on while privacy review is pending; it is the
-remaining gate for marking the dashboard phase finished.
+The P5 dashboard work is done (#55), so the dashboard phase is finished.
 
 ## 1. Privacy review and app release
 
@@ -72,9 +72,13 @@ The last three P5 decisions, made by Harshit and recorded in
 - [x] All three answers are recorded.
 - [x] The contract changes are merged in [admin-api.md](admin-api.md) (#53).
 - [x] Requirement order is built in the server, with migration `0006` (#53).
-- [ ] The confirmations and editing your own name are built in the dashboard,
-  and the mock backend sorts requirements like the server; verify them.
-- [ ] Mark P5 finished in the roadmap only after that work is complete.
+- [x] The confirmations and editing your own name are built in the dashboard,
+  and the mock backend sorts requirements like the server; verify them (#55).
+  Verified in a browser against the real server: each dialog's wording,
+  Cancel sending nothing, Reactivate not asking, Edit on your own row
+  offering only the name and updating the header, a matrix item switched on
+  saving in its place, and the dialogs drawing above dimmed rows.
+- [x] Mark P5 finished in the roadmap only after that work is complete.
 
 ## 3. Required worker login — P7
 
