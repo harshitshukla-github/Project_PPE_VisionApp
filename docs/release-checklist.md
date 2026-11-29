@@ -48,11 +48,23 @@ check.** The notice and its review requirement are in
   Play's internal testing); and the server address it uses. A release build
   may refuse the plain `http://` that Expo Go allows, so the server likely
   needs HTTPS before the rollout.
+- [ ] **A check's upload works without `mobile/.env`** (Priyanka, before the
+  release build). In SDK 58, Expo replaces the app's `fetch` with its own
+  (`expo/fetch`), which can't send the photo as React Native's
+  `{ uri, name, type }`, so the check fails with "Can't reach server"
+  (`Unsupported FormDataPart implementation`). Today only the untracked
+  `mobile/.env` (`EXPO_PUBLIC_USE_RN_FETCH=1`) avoids it, and a release build
+  made from git won't have that file. Preferred fix: send the photo as
+  `expo-file-system`'s `File`, which Expo's `fetch` accepts, with a test that
+  the request carries the photo. Otherwise put the setting in the committed
+  build configuration (for example `eas.json`'s `env`). Found in the Android
+  test of #57.
 - [ ] After approval, **Priyanka prepares the release build** with login,
   the photo notice, the name **PPB Check** and the new icon.
 - [ ] Verify the installed release build: the name and icon, sign-in,
-  first-login PIN change, photo notice, a check, and the training choice in
-  Settings. Record the build identifier and verification result.
+  first-login PIN change, photo notice, a check (it reaches the server, so
+  the upload item above is confirmed), and the training choice in Settings.
+  Record the build identifier and verification result.
 
 The release build is the first place the new name and icon appear on the
 phone. Expo Go shows its own branding; the existing Expo Go phone tests do
