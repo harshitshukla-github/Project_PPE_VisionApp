@@ -50,10 +50,13 @@ today).
 - Location (GPS) data is removed from a photo before it is stored. Other
   camera details in the file are left as they are.
 - **On the worker's phone,** the app takes photos with the camera only; it
-  doesn't let a worker pick an existing photo from the phone's gallery. Once
-  a check's result has been shown, the app deletes its own copy of the
-  photo. The app's History keeps the last 100 results (the verdict, what was
-  found or missing, the job and the time), without their photos.
+  doesn't let a worker pick an existing photo from the phone's gallery. The
+  app deletes its own copy of the photo once the check is over: when the
+  worker leaves the result, or straight away if the check couldn't be sent.
+  A copy left behind (say, if the app was closed mid-check) is deleted the
+  next time the app starts. The app's History keeps the last 100 results
+  (the verdict, what was found or missing, the job and the time), without
+  their photos.
 
 **Who sees them**
 - Dashboard **admins (every site)** and the **supervisors of the worker's
