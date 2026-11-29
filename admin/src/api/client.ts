@@ -125,7 +125,7 @@ async function transportFor(path: string): Promise<FetchLike> {
     mockTransport ??= import("../mock/backend").then(
       (m) =>
         m.createMockBackend({
-          currentUser: () => currentUser,
+          currentUser: signedInUser,
           delayMs: import.meta.env.MODE === "development" ? 150 : 0,
         }).fetch,
     );
@@ -339,12 +339,23 @@ export async function logout(): Promise<void> {
   }
 }
 
+/**
+ * Who is signed in, as this client last heard from the server: the person the
+ * in-browser stand-in (`VITE_ADMIN_API=mock`) answers as.
+ */
+export function signedInUser(): DashboardUser | null {
+  return currentUser;
+}
+
 /** `POST /auth/password`: also signs the user out of every other session. */
-export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  return request<void>("POST", "/auth/password", {
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await request<void>("POST", "/auth/password", {
     current_password: currentPassword,
     new_password: newPassword,
   });
+  // The temporary password is gone. Without this, the stand-in kept answering
+  // "Choose a new password before continuing" until the page was reloaded.
+  if (currentUser) currentUser = { ...currentUser, must_change_password: false };
 }
 
 // ---- admin API (docs/admin-api.md) -----------------------------------------
