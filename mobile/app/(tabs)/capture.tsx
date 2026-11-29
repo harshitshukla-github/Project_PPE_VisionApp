@@ -14,6 +14,7 @@ import {
 import { ApiError, postComplianceCheck } from "../../src/api/client";
 import { problemFrom, type Problem } from "../../src/api/problems";
 import { useSession } from "../../src/context/SessionContext";
+import { deletePhotoCopy } from "../../src/storage/photos";
 
 type CaptureStatus =
   | { kind: "idle" }
@@ -24,9 +25,18 @@ type CaptureStatus =
  * Capture screen — Phase 3 (demo milestone).
  *
  * Camera preview (front-facing default, per INSTRUCTIONS.md §2) with a
- * full-body framing hint, plus a gallery fallback for emulator/desktop
- * testing. Either source POSTs to /compliance/check and navigates to
- * Result on success.
+ * full-body framing hint. Either source POSTs to /compliance/check and
+ * navigates to Result on success.
+ *
+ * Picking a photo from the gallery is for development only (`__DEV__`): a
+ * release build takes photos with the camera only, so a worker can't submit an
+ * old photo, or someone else's, and the app never asks for gallery access
+ * (docs/release-checklist.md §1).
+ *
+ * A check that doesn't reach Result (an error, a job that has gone) deletes
+ * the app's copy of its photo straight away: a failed check never re-sends
+ * the same file. One that does hands the photo to Result, which deletes it
+ * when the worker leaves.
  */
 export default function CaptureScreen() {
   const router = useRouter();
@@ -41,6 +51,8 @@ export default function CaptureScreen() {
 
   async function submitPhoto(imageUri: string) {
     setStatus({ kind: "checking" });
+    // True once Result has the photo; until then, every way out deletes it (see `finally`).
+    let handedToResult = false;
     try {
       // An admin may have deactivated this job since the list was loaded
       // (docs/admin-api.md §2). Look again before sending the photo; if the
@@ -57,6 +69,7 @@ export default function CaptureScreen() {
         jobCategory: jobCategory as string,
       });
       recordCheck(result, imageUri);
+      handedToResult = true;
       setStatus({ kind: "idle" });
       router.push("/result");
     } catch (err) {
@@ -95,6 +108,8 @@ export default function CaptureScreen() {
         kind: "error",
         problem: problemFrom(err, "Unexpected error checking compliance."),
       });
+    } finally {
+      if (!handedToResult) deletePhotoCopy(imageUri);
     }
   }
 
@@ -164,9 +179,11 @@ export default function CaptureScreen() {
         <Pressable style={styles.button} onPress={requestPermission}>
           <Text style={styles.buttonText}>Grant camera access</Text>
         </Pressable>
-        <Pressable onPress={handlePickFromGallery}>
-          <Text style={styles.linkText}>Or pick a photo from your gallery</Text>
-        </Pressable>
+        {__DEV__ && (
+          <Pressable onPress={handlePickFromGallery}>
+            <Text style={styles.linkText}>Or pick a photo from your gallery</Text>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -203,9 +220,14 @@ export default function CaptureScreen() {
         )}
 
         <View style={styles.controls}>
-          <Pressable style={styles.secondaryButton} onPress={handlePickFromGallery}>
-            <Text style={styles.secondaryButtonText}>Gallery</Text>
-          </Pressable>
+          {__DEV__ ? (
+            <Pressable style={styles.secondaryButton} onPress={handlePickFromGallery}>
+              <Text style={styles.secondaryButtonText}>Gallery</Text>
+            </Pressable>
+          ) : (
+            // Keeps the shutter in the middle, opposite Flip.
+            <View style={styles.controlSpacer} />
+          )}
 
           <Pressable
             testID="shutter-button"
@@ -322,6 +344,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  controlSpacer: {
+    width: 58, // about the Flip button's width
   },
   secondaryButtonText: {
     color: "#fff",

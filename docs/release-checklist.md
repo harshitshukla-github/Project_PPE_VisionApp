@@ -22,9 +22,10 @@ check.** The notice and its review requirement are in
 [§10, point 1](checks-api.md#10-decisions-on-the-review-questions).
 
 - [ ] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
-  next item). Once a check's result has been shown, the app deletes its own
-  copy, only from its own cache, never a gallery original. History keeps the
-  results without their photos.
+  next item). The app deletes its own copy once the check is over: when the
+  worker leaves the Result screen, or straight away if the check failed; a
+  sweep at start-up removes any left behind. Only its own cache, never a
+  gallery original. History keeps the results without their photos.
 - [ ] **Picking a photo from the gallery is development-only** (the same
   PR). The Capture screen shows it only when `__DEV__` is true, so a release
   build takes photos with the camera only: a worker can't submit an old

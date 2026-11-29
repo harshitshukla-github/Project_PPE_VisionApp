@@ -308,3 +308,85 @@ describe("job list is refreshed before every check (docs/admin-api.md §2)", () 
     expect(mockPush).not.toHaveBeenCalled();
   });
 });
+
+describe("the app's copy of the photo (docs/release-checklist.md §1)", () => {
+  // The in-memory stand-in in mobile/__mocks__/expo-file-system.js.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { __files, __CACHE_URI } = require("expo-file-system") as { __files: Set<string>; __CACHE_URI: string };
+  const SHOT = `${__CACHE_URI}Camera/shot.jpg`;
+
+  /** The camera, with its next photo saved in the app's cache like the real one. */
+  async function openCameraWithShot() {
+    await renderCapture();
+    await screen.findByText("Fit your full body in frame");
+    __files.clear();
+    __files.add(SHOT);
+    mockTakePictureAsync.mockResolvedValueOnce({ uri: SHOT });
+  }
+
+  it("is kept for Result after a successful check: the worker sees it with its boxes", async () => {
+    await openCameraWithShot();
+
+    await fireEvent.press(screen.getByTestId("shutter-button"));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/result"));
+    expect(__files.has(SHOT)).toBe(true);
+  });
+
+  it.each([
+    ["the server can't be reached", () => {
+      throw new TypeError("Network request failed");
+    }],
+    ["the server answers 503", () => fail(503, { detail: "Try again shortly." })],
+    ["the session has ended (401)", () => fail(401, { detail: "Sign in again.", code: "not_authenticated" })],
+  ])("is deleted straight away when %s: a failed check never re-sends the same file", async (_name, answer) => {
+    checkAnswer = answer as typeof checkAnswer;
+    await openCameraWithShot();
+
+    await fireEvent.press(screen.getByTestId("shutter-button"));
+
+    await waitFor(() => expect(__files.has(SHOT)).toBe(false));
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("is deleted when the job has gone and the photo isn't sent", async () => {
+    await openCameraWithShot();
+    jobsAnswer = () => ok(JOBS_WITHOUT_WELDER);
+
+    await fireEvent.press(screen.getByTestId("shutter-button"));
+
+    await waitFor(() => expect(__files.has(SHOT)).toBe(false));
+    expect(requests()).not.toContain("POST /compliance/check");
+  });
+});
+
+describe("picking from the gallery: development only (docs/release-checklist.md §1)", () => {
+  const dev = (globalThis as { __DEV__?: boolean }).__DEV__;
+  afterEach(() => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = dev;
+  });
+
+  it("a release build shows no Gallery button: the camera only", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    await renderCapture();
+
+    expect(await screen.findByText("Fit your full body in frame")).toBeTruthy();
+    expect(screen.queryByText("Gallery")).toBeNull();
+    expect(screen.getByText("Flip")).toBeTruthy();
+  });
+
+  it("a release build offers no gallery link while camera access is refused", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    mockUseCameraPermissions.mockReturnValue([{ granted: false }, jest.fn()]);
+    await renderCapture();
+
+    expect(await screen.findByText("Grant camera access")).toBeTruthy();
+    expect(screen.queryByText("Or pick a photo from your gallery")).toBeNull();
+  });
+
+  it("a development build still has both", async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+    await renderCapture();
+    expect(await screen.findByText("Gallery")).toBeTruthy();
+  });
+});

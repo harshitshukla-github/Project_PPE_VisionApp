@@ -61,25 +61,22 @@ describe("HistoryDetailScreen", () => {
   });
 
   it("renders a stored NEEDS_REVIEW entry with Gemini's findings", async () => {
-    const [entry] = await addHistoryEntry(
-      {
-        ...FAIL_RESULT,
-        verdict: "NEEDS_REVIEW",
-        missing_equipment: ["goggles"],
-        violations_detected: [],
-        unverifiable_equipment: [],
-        explanation: null,
-        verdict_source: "detector+gemini",
-        verification: {
-          model: "gemini-2.5-flash",
-          elapsed_ms: 3100,
-          items: [
-            { item: "goggles", status: "uncertain", confidence: 0.4, reason: "eyes are out of frame" },
-          ],
-        },
+    const [entry] = await addHistoryEntry({
+      ...FAIL_RESULT,
+      verdict: "NEEDS_REVIEW",
+      missing_equipment: ["goggles"],
+      violations_detected: [],
+      unverifiable_equipment: [],
+      explanation: null,
+      verdict_source: "detector+gemini",
+      verification: {
+        model: "gemini-2.5-flash",
+        elapsed_ms: 3100,
+        items: [
+          { item: "goggles", status: "uncertain", confidence: 0.4, reason: "eyes are out of frame" },
+        ],
       },
-      "file:///photo.jpg",
-    );
+    });
     mockParams = { id: entry.id };
 
     await renderDetail();
@@ -94,7 +91,7 @@ describe("HistoryDetailScreen", () => {
 
   it("still renders an entry saved before verdict_source/verification existed", async () => {
     // FAIL_RESULT carries neither field — exactly what pre-upgrade history looks like.
-    const [entry] = await addHistoryEntry(FAIL_RESULT, "file:///legacy.jpg");
+    const [entry] = await addHistoryEntry(FAIL_RESULT);
     mockParams = { id: entry.id };
 
     await renderDetail();
@@ -103,8 +100,27 @@ describe("HistoryDetailScreen", () => {
     expect(screen.queryByText("What we checked")).toBeNull();
   });
 
+  it("shows a result without a photo, even for an entry an older build saved with one", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { __files, __CACHE_URI } = require("expo-file-system") as { __files: Set<string>; __CACHE_URI: string };
+    const oldPhoto = `${__CACHE_URI}Camera/old.jpg`;
+    await AsyncStorage.setItem(
+      "@ppb/history",
+      JSON.stringify([{ id: "old-1", result: FAIL_RESULT, imageUri: oldPhoto }]),
+    );
+    mockParams = { id: "old-1" };
+
+    await renderDetail();
+    __files.add(oldPhoto); // even if the file were still there, it isn't shown
+
+    expect(await screen.findByText("FAIL")).toBeTruthy();
+    expect(screen.getByText("You're missing your goggles and hardhat.")).toBeTruthy();
+    expect(screen.queryByTestId("check-result-photo")).toBeNull();
+    expect(screen.queryByTestId("check-result-photo-container")).toBeNull();
+  });
+
   it("renders the matching entry's full check result", async () => {
-    const [entry] = await addHistoryEntry(FAIL_RESULT, "file:///photo.jpg");
+    const [entry] = await addHistoryEntry(FAIL_RESULT);
     mockParams = { id: entry.id };
 
     await renderDetail();

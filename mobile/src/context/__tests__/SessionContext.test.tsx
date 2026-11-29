@@ -128,8 +128,8 @@ describe("SessionProvider: restoring a saved sign-in", () => {
 
 describe("SessionProvider: history on a shared phone", () => {
   it("shows only the signed-in worker's checks and none when signed out", async () => {
-    const mine = (await addHistoryEntry(RESULT, "file:///mine.jpg"))[0];
-    await addHistoryEntry({ ...RESULT, worker_id: "W-0099" }, "file:///theirs.jpg");
+    const mine = (await addHistoryEntry(RESULT))[0];
+    await addHistoryEntry({ ...RESULT, worker_id: "W-0099" });
     await setToken("tok-123");
     mockRoutes(mockFetch, { "/jobs": ok({}), "/auth/worker/me": ok(ME) });
 
@@ -137,5 +137,59 @@ describe("SessionProvider: history on a shared phone", () => {
 
     await waitFor(() => expect(screen.getByTestId("history")).toHaveTextContent(mine.id));
     expect(screen.getByTestId("history").props.children).not.toContain(",");
+  });
+});
+
+describe("SessionProvider: the app's photo copies (docs/release-checklist.md §1)", () => {
+  // The in-memory stand-in in mobile/__mocks__/expo-file-system.js.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { __files, __CACHE_URI } = require("expo-file-system") as { __files: Set<string>; __CACHE_URI: string };
+  const { SIGNED_IN } = jest.requireActual("../../testing/fixtures") as typeof import("../../testing/fixtures");
+
+  beforeEach(() => {
+    __files.clear();
+    mockRoutes(mockFetch, { "/jobs": ok({}), "/auth/worker/logout": () => ({ ok: true, status: 204 }) });
+  });
+
+  it("sweeps away copies left from the last run, at start-up", async () => {
+    const left = [`${__CACHE_URI}Camera/killed-on-result.jpg`, `${__CACHE_URI}ImagePicker/picked.jpg`];
+    const other = `${__CACHE_URI}http-cache/keep.bin`;
+    for (const uri of [...left, other]) __files.add(uri);
+
+    await render(<SessionProvider initialAuth={SIGNED_IN}><Probe /></SessionProvider>);
+
+    await waitFor(() => expect(screen.getByTestId("history")).not.toHaveTextContent("…"));
+    expect([...__files]).toEqual([other]);
+  });
+
+  /** Records a check with a photo, then offers Sign out. */
+  function CheckThenSignOut({ photo }: { photo: string }) {
+    const { recordCheck, signOut, lastImageUri, history } = useSession();
+    return (
+      <>
+        <Text testID="photo">{lastImageUri ?? "none"}</Text>
+        <Text testID="stored">{JSON.stringify(history)}</Text>
+        <Text testID="record" onPress={() => recordCheck(RESULT, photo)}>record</Text>
+        <Text testID="sign-out" onPress={() => void signOut()}>sign out</Text>
+      </>
+    );
+  }
+
+  it("keeps History's entry without the photo, and signing out deletes a photo still held", async () => {
+    const photo = `${__CACHE_URI}Camera/shot.jpg`;
+    await render(<SessionProvider initialAuth={SIGNED_IN}><CheckThenSignOut photo={photo} /></SessionProvider>);
+    __files.add(photo); // taken after start-up
+
+    const { fireEvent } = jest.requireActual("@testing-library/react-native");
+    await fireEvent.press(screen.getByTestId("record"));
+    // (A string would have to match the whole text; these look inside it.)
+    await waitFor(() => expect(screen.getByTestId("stored")).toHaveTextContent(/"worker_id":"W-0042"/));
+    expect(screen.getByTestId("stored")).not.toHaveTextContent(/imageUri/);
+    expect(screen.getByTestId("photo")).toHaveTextContent(photo);
+    expect(__files.has(photo)).toBe(true); // Result still shows it
+
+    await fireEvent.press(screen.getByTestId("sign-out"));
+
+    await waitFor(() => expect(__files.has(photo)).toBe(false));
   });
 });

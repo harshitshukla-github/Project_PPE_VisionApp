@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -32,6 +33,7 @@ import type {
 } from "../api/types";
 import { titleCase } from "../format";
 import { addHistoryEntry, getHistory, type HistoryEntry } from "../storage/history";
+import { deletePhotoCopy, sweepPhotoCopies } from "../storage/photos";
 
 export type JobsStatus =
   | { kind: "loading" }
@@ -83,8 +85,16 @@ interface SessionState {
 
   /** Most recent POST /compliance/check result, consumed by the Result screen. */
   lastCheck: ComplianceCheckResponse | null;
+  /** The app's copy of that check's photo, shown with its boxes on Result; null once released. */
   lastImageUri: string | null;
+  /** A check came back: Result shows it with its photo; History keeps the result only. */
   recordCheck: (result: ComplianceCheckResponse, imageUri: string) => void;
+  /**
+   * The worker has left the Result screen: the app's copy of the photo is deleted
+   * (docs/release-checklist.md §1). The result stays for Result's "No check yet"
+   * logic and for History. The same function every render, so it can be an effect's cleanup.
+   */
+  releasePhoto: () => void;
 
   /**
    * The signed-in worker's past checks, most-recent-first — local on-device
@@ -156,6 +166,8 @@ export function SessionProvider({
   jobCategoryRef.current = jobCategory;
   const [lastCheck, setLastCheck] = useState<ComplianceCheckResponse | null>(null);
   const [lastImageUri, setLastImageUri] = useState<string | null>(null);
+  // The same uri, for releasePhoto: stable across renders, so it reads the latest one here.
+  const lastImageRef = useRef<string | null>(null);
   const [allHistory, setAllHistory] = useState<HistoryEntry[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [consent, setConsent] = useState<ConsentState | null>(null);
@@ -168,6 +180,9 @@ export function SessionProvider({
   consentForRef.current = consentFor;
 
   useEffect(() => {
+    // Photo copies left from the last run (the app was closed on Result, or mid-check). Nothing
+    // is on screen yet, so none of them is in use.
+    sweepPhotoCopies();
     if (!initialAuth) void restoreSession();
     reloadJobs();
     (async () => {
@@ -265,7 +280,7 @@ export function SessionProvider({
   async function signOut() {
     await workerLogout();
     setLastCheck(null);
-    setLastImageUri(null);
+    releasePhoto();
     // One worker's "that job isn't available" note isn't the next worker's.
     setJobNotice(null);
     setAuth({ kind: "signedOut" });
@@ -274,7 +289,7 @@ export function SessionProvider({
   function expireSession() {
     void clearToken();
     setLastCheck(null);
-    setLastImageUri(null);
+    releasePhoto();
     setJobNotice(null);
     setAuth({ kind: "signedOut", notice: SESSION_ENDED });
   }
@@ -320,10 +335,19 @@ export function SessionProvider({
     (consent.seen_version === null || consent.seen_version < consent.notice.version);
 
   function recordCheck(result: ComplianceCheckResponse, imageUri: string) {
+    // A previous check's photo still held (Result never left, say) isn't needed any more.
+    if (lastImageRef.current && lastImageRef.current !== imageUri) deletePhotoCopy(lastImageRef.current);
+    lastImageRef.current = imageUri;
     setLastCheck(result);
     setLastImageUri(imageUri);
-    void addHistoryEntry(result, imageUri).then(setAllHistory);
+    void addHistoryEntry(result).then(setAllHistory);
   }
+
+  const releasePhoto = useCallback(() => {
+    deletePhotoCopy(lastImageRef.current);
+    lastImageRef.current = null;
+    setLastImageUri(null);
+  }, []);
 
   const workerId = auth.kind === "signedIn" ? auth.worker.worker_id : "";
 
@@ -356,6 +380,7 @@ export function SessionProvider({
         lastCheck,
         lastImageUri,
         recordCheck,
+        releasePhoto,
         history,
         historyLoaded,
         consent,

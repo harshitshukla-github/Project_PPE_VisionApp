@@ -108,8 +108,8 @@ describe("HistoryScreen", () => {
   });
 
   it("lists past checks most-recent-first with job, worker, and verdict", async () => {
-    await addHistoryEntry(PASS_RESULT, "file:///W-0042.jpg");
-    await addHistoryEntry(FAIL_RESULT, "file:///W-0099.jpg");
+    await addHistoryEntry(PASS_RESULT);
+    await addHistoryEntry(FAIL_RESULT);
 
     await renderHistory();
 
@@ -121,8 +121,8 @@ describe("HistoryScreen", () => {
   });
 
   it("shows only the signed-in worker's checks on a shared phone", async () => {
-    await addHistoryEntry(PASS_RESULT, "file:///mine.jpg");
-    await addHistoryEntry(OTHER_WORKER_RESULT, "file:///theirs.jpg");
+    await addHistoryEntry(PASS_RESULT);
+    await addHistoryEntry(OTHER_WORKER_RESULT);
 
     await renderHistory();
 
@@ -132,7 +132,7 @@ describe("HistoryScreen", () => {
   });
 
   it("matches the worker ID without regard to case, as the server does", async () => {
-    await addHistoryEntry({ ...PASS_RESULT, worker_id: "w-0042" }, "file:///lower.jpg");
+    await addHistoryEntry({ ...PASS_RESULT, worker_id: "w-0042" });
 
     await renderHistory();
 
@@ -140,10 +140,7 @@ describe("HistoryScreen", () => {
   });
 
   it("logs a NEEDS_REVIEW check as amber REVIEW, never as a red FAIL", async () => {
-    await addHistoryEntry(
-      { ...PASS_RESULT, verdict: "NEEDS_REVIEW", missing_equipment: ["safety_vest"] },
-      "file:///review.jpg",
-    );
+    await addHistoryEntry({ ...PASS_RESULT, verdict: "NEEDS_REVIEW", missing_equipment: ["safety_vest"] });
 
     await renderHistory();
 
@@ -153,9 +150,9 @@ describe("HistoryScreen", () => {
   });
 
   it("shows PASS, FAIL and REVIEW rows side by side with their own colors", async () => {
-    await addHistoryEntry(PASS_RESULT, "file:///1.jpg");
-    await addHistoryEntry(FAIL_RESULT, "file:///2.jpg");
-    await addHistoryEntry({ ...PASS_RESULT, verdict: "NEEDS_REVIEW" }, "file:///3.jpg");
+    await addHistoryEntry(PASS_RESULT);
+    await addHistoryEntry(FAIL_RESULT);
+    await addHistoryEntry({ ...PASS_RESULT, verdict: "NEEDS_REVIEW" });
 
     await renderHistory();
 
@@ -165,7 +162,7 @@ describe("HistoryScreen", () => {
   });
 
   it("navigates to the detail route with the entry's id on tap", async () => {
-    const [entry] = await addHistoryEntry(PASS_RESULT, "file:///W-0042.jpg");
+    const [entry] = await addHistoryEntry(PASS_RESULT);
 
     await renderHistory();
     await fireEvent.press(await screen.findByText("Welder"));
