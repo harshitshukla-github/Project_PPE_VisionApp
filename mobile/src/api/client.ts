@@ -3,6 +3,7 @@
  * fetch directly; every backend call goes through here.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
 import type {
@@ -248,6 +249,36 @@ export async function workerLogout(): Promise<void> {
   }
 }
 
+/** The photo as a form part, read by whichever `fetch` sends it. */
+export interface PhotoPart {
+  uri: string;
+  name: string;
+  type: string;
+  bytes: () => Promise<Uint8Array>;
+}
+
+/**
+ * The photo as a form part that both of SDK 58's `fetch` implementations can
+ * send, so a check's upload doesn't depend on any setting
+ * (docs/release-checklist.md §1, "A check's upload works without mobile/.env"):
+ *
+ * - Expo's `fetch`, the default, reads the photo through `bytes()`. It refuses
+ *   React Native's `{ uri, name, type }` shape on its own ("Unsupported
+ *   FormDataPart implementation").
+ * - React Native's `fetch`, still used where `EXPO_PUBLIC_USE_RN_FETCH` is set
+ *   (an old local `mobile/.env`), sends the file at `uri` and ignores `bytes()`.
+ *
+ * Either way the server gets the same JPEG, named photo.jpg.
+ */
+export function photoPart(uri: string): PhotoPart {
+  return {
+    uri,
+    name: "photo.jpg",
+    type: "image/jpeg",
+    bytes: () => new File(uri).bytes(),
+  };
+}
+
 export interface ComplianceCheckParams {
   /** Local file URI from expo-camera / expo-image-picker. */
   imageUri: string;
@@ -266,12 +297,8 @@ export async function postComplianceCheck(
   params: ComplianceCheckParams,
 ): Promise<ComplianceCheckResponse> {
   const formData = new FormData();
-  // React Native FormData file shape — not a real Blob, hence the cast.
-  formData.append("image", {
-    uri: params.imageUri,
-    name: "photo.jpg",
-    type: "image/jpeg",
-  } as unknown as Blob);
+  // Not a real Blob (see photoPart), hence the cast.
+  formData.append("image", photoPart(params.imageUri) as unknown as Blob);
   formData.append("job_category", params.jobCategory);
 
   return requestJson<ComplianceCheckResponse>("/compliance/check", {
