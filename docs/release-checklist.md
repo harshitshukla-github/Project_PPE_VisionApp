@@ -55,7 +55,7 @@ check.** The notice and its review requirement are in
   Play's internal testing); and the server address it uses. A release build
   may refuse the plain `http://` that Expo Go allows, so the server likely
   needs HTTPS before the rollout.
-- [ ] **A check's upload works without `mobile/.env`** (Priyanka, before the
+- [x] **A check's upload works without `mobile/.env`** (Priyanka, before the
   release build). In SDK 58, Expo replaces the app's `fetch` with its own
   (`expo/fetch`), which can't send the photo as React Native's
   `{ uri, name, type }`, so the check fails with "Can't reach server"
@@ -66,6 +66,13 @@ check.** The notice and its review requirement are in
   the request carries the photo. Otherwise put the setting in the committed
   build configuration (for example `eas.json`'s `env`). Found in the Android
   test of #57.
+  Done in #60: the photo goes as a part that both `fetch`es can send (React
+  Native's `uri`, `name` and `type`, plus a `bytes()` reader for Expo's), with
+  tests that run Expo's own encoder. On phones in Expo Go (SDK 58), with
+  Expo's `fetch`: on an iPhone, three camera checks got a verdict and each
+  copy went on leaving Result; on Harshit's Android phone, with no
+  `mobile/.env` at all, a camera check stored the whole JPEG and a failed
+  check deleted its copy. React Native's `fetch` (the old flag) still uploads.
 - [ ] After approval, **Priyanka prepares the release build** with login,
   the photo notice, the name **PPB Check** and the new icon.
 - [ ] Verify the installed release build: the name and icon, sign-in,
