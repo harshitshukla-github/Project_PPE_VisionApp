@@ -160,7 +160,12 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, finalInit);
-  } catch {
+  } catch (error) {
+    // The worker only needs "Can't reach server". In development, also log what
+    // fetch really threw: a request fetch can't send (SDK 58's "Unsupported
+    // FormDataPart implementation", #60) looks just like a network problem otherwise.
+    // Only the method, the path and the error: never the token or the body.
+    if (__DEV__) console.warn(`[api] ${init?.method ?? "GET"} ${path} failed:`, error);
     throw new ApiError(0, "Can't reach server — check the URL in Settings.");
   }
 
