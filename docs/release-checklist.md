@@ -21,15 +21,21 @@ check.** The notice and its review requirement are in
 [checks-api.md §5](checks-api.md#5-consent-mobile-app) and
 [§10, point 1](checks-api.md#10-decisions-on-the-review-questions).
 
-- [ ] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
+- [x] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
   next item). The app deletes its own copy once the check is over: when the
   worker leaves the Result screen, or straight away if the check failed; a
   sweep at start-up removes any left behind. Only its own cache, never a
   gallery original. History keeps the results without their photos.
-- [ ] **Picking a photo from the gallery is development-only** (the same
+  Done in #57; on phones in Expo Go (SDK 58), an iPhone and Harshit's
+  Android phone logged each copy going (leaving Result, a failed check,
+  and the start-up sweep), and nothing outside the app's cache was touched.
+- [x] **Picking a photo from the gallery is development-only** (the same
   PR). The Capture screen shows it only when `__DEV__` is true, so a release
   build takes photos with the camera only: a worker can't submit an old
   photo, or someone else's, and the app never asks for gallery access.
+  Done in #57, with tests that hide both entry points when `__DEV__` is
+  false. `photosPermission` stays in `mobile/app.json` until the EAS build
+  profiles exist (#57).
 - [ ] The brief ([privacy-check-brief.md](privacy-check-brief.md)) is sent to
   the company privacy reviewer. Send it once the two items above are merged,
   so the brief describes the app the reviewer is approving (the notice
