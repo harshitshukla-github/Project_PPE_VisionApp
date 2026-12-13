@@ -4,13 +4,13 @@ import { Text } from "react-native";
 
 import { router } from "expo-router";
 
+import { useSession } from "../../src/context/SessionContext";
+import SettingsScreen from "../settings";
 import ChangePinScreen from "../change-pin";
 import RootLayout from "../_layout";
 import LoginScreen from "../login";
-import SettingsScreen from "../settings";
-import { clearToken, setToken } from "../../src/api/client";
-import { useSession } from "../../src/context/SessionContext";
-import { fail, mockRoutes, noContent, ok } from "../../src/testing/fixtures";
+import { NOT_PPB_SERVER, clearToken, getToken, setToken } from "../../src/api/client";
+import { METRO_MANIFEST, fail, mockRoutes, ok } from "../../src/testing/fixtures";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -119,6 +119,24 @@ describe("root layout sign-in gate (docs/auth-api.md §8)", () => {
     expect(screen.queryByText("HOME-STUB")).toBeNull();
   });
 
+  it("opens Login with the reason, not a crash, when the server URL points at something else", async () => {
+    // The phone test of 2026-12-13: the URL was Metro's port, and Metro answers every path
+    // with "200" and its manifest. The app took that as the signed-in worker and crashed.
+    await setToken("tok-123");
+    mockRoutes(mockFetch, {
+      "/jobs": ok(METRO_MANIFEST),
+      "/auth/worker/me": ok(METRO_MANIFEST),
+    });
+
+    await renderApp();
+
+    expect(await screen.findByText(NOT_PPB_SERVER)).toBeTruthy();
+    expect(screen.getByPlaceholderText("W-0042")).toBeTruthy();
+    expect(screen.queryByText("HOME-STUB")).toBeNull();
+    // The sign-in is kept: once the URL is fixed, the next start finds it again.
+    await expect(getToken()).resolves.toBe("tok-123");
+  });
+
   it("moves from Login into the app as soon as sign-in succeeds", async () => {
     mockRoutes(mockFetch, {
       "/jobs": ok({}),
@@ -148,7 +166,7 @@ describe("root layout sign-in gate (docs/auth-api.md §8)", () => {
     mockRoutes(mockFetch, {
       "/jobs": ok({}),
       "/auth/worker/me": ok(ME),
-      "/auth/worker/logout": noContent,
+      "/auth/worker/logout": ok(),
     });
     const app = await renderApp();
     expect(await screen.findByText("HOME-STUB")).toBeTruthy();

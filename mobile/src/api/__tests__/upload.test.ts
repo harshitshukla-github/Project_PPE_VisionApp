@@ -48,7 +48,8 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await setServerUrl("http://192.168.1.5:8000");
   mockFetch.mockReset();
-  mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ verdict: "PASS" }) });
+  const answer = { verdict: "PASS", detections: [], missing_equipment: [], unverifiable_equipment: [] };
+  mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => answer });
   __files.clear();
   __contents.clear();
   __files.add(SHOT);

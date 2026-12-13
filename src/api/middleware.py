@@ -9,20 +9,24 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
+from src.settings import settings
+
 
 def add_middleware(app: FastAPI) -> None:
     """Attach CORS and request-timing/logging middleware to the app.
 
-    CORS is wide-open for Phase 2 development; restrict ``allow_origins``
-    to the mobile app / admin panel domains before production exposure.
+    Which other websites may call the API is ``PPB_CORS_ORIGINS``: any, for
+    development, and none on a deployed server (deploy/.env.example).
     """
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=False,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    origins = [origin.strip() for origin in settings.ppb_cors_origins.split(",") if origin.strip()]
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
 
     @app.middleware("http")
     async def log_requests(

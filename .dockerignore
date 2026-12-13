@@ -1,0 +1,13 @@
+# Only what the server image needs. Everything else stays out by default:
+# .env files, workers' photos (data/photos), model weights and datasets.
+*
+!cli.py
+!pyproject.toml
+!uv.lock
+!configs
+!src
+!admin
+admin/node_modules
+admin/dist
+**/.env*
+**/__pycache__
