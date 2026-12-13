@@ -66,6 +66,49 @@ describe("requestJson error handling (exercised via getHealth/getJobs)", () => {
     });
   });
 
+  describe("logging what fetch really threw", () => {
+    const globals = globalThis as unknown as { __DEV__: boolean };
+    const wasDev = globals.__DEV__;
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => {
+      warn.mockRestore();
+      globals.__DEV__ = wasDev;
+    });
+
+    it("in development, logs the method, path and real error, never the token", async () => {
+      globals.__DEV__ = true;
+      await setServerUrl("http://192.168.1.5:8000");
+      await setToken("secret-session-token");
+      const real = new TypeError("Unsupported FormDataPart implementation");
+      mockFetch.mockRejectedValueOnce(real);
+
+      // The worker still sees only the plain message.
+      await expect(answerConsent(3, false)).rejects.toMatchObject({
+        status: 0,
+        message: expect.stringContaining("Can't reach server"),
+      });
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith("[api] PUT /auth/worker/consent failed:", real);
+      expect(JSON.stringify(warn.mock.calls) + String(warn.mock.calls[0][1])).not.toContain(
+        "secret-session-token",
+      );
+    });
+
+    it("in a release build, logs nothing", async () => {
+      globals.__DEV__ = false;
+      await setServerUrl("http://192.168.1.5:8000");
+      mockFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
+
+      await expect(getHealth()).rejects.toMatchObject({ status: 0 });
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
   it("surfaces a string `detail` from a non-2xx response (e.g. 400 bad image)", async () => {
     await setServerUrl("http://192.168.1.5:8000");
     mockFetch.mockResolvedValueOnce({
