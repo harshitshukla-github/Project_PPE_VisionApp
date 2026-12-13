@@ -325,9 +325,15 @@ src/export/       ONNX export + INT8 quantization
 tests/            57 offline tests, 93% coverage — `uv run pytest`
 ```
 
+## Running it on a server
+
+`deploy/` runs the server, PostgreSQL and HTTPS on one machine with Docker.
+Steps: [`docs/deployment.md`](docs/deployment.md).
+
 ## Environment variables (.env)
 
-Required: `ROBOFLOW_API_KEY` (data download), `GOOGLE_API_KEY` (Gemini
-explanations — optional; a fallback text is used without it).
+Keys, each needed only for its own job: `ROBOFLOW_API_KEY` (data download),
+`GOOGLE_API_KEY` (Gemini; without it, failures get a fallback text and unsure
+checks stay NEEDS_REVIEW).
 Common: `PPB_MODEL_NAME=yolo11l`, `PPB_DEVICE=0` (or `cpu`).
 Full list in [`.env.example`](.env.example).

@@ -1,0 +1,9 @@
+# HTTPS in front of the server. Caddy gets and renews the certificate for
+# PPB_DOMAIN by itself, and sends http:// to https://.
+{$PPB_DOMAIN} {
+	# Above any phone photo; more than this is refused before the server reads it.
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy server:8000
+}

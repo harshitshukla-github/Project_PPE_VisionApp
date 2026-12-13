@@ -54,7 +54,8 @@ check.** The notice and its review requirement are in
   an Apple Developer account, then TestFlight or ad hoc; Android, an APK or
   Play's internal testing); and the server address it uses. A release build
   may refuse the plain `http://` that Expo Go allows, so the server likely
-  needs HTTPS before the rollout.
+  needs HTTPS before the rollout. The setup for that is ready
+  ([deployment.md](deployment.md)); it needs a machine and a domain name.
 - [x] **A check's upload works without `mobile/.env`** (Priyanka, before the
   release build). In SDK 58, Expo replaces the app's `fetch` with its own
   (`expo/fetch`), which can't send the photo as React Native's

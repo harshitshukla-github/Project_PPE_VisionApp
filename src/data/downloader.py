@@ -175,6 +175,9 @@ def download_roboflow_dataset(cfg: DatasetConfig, output_root: Path) -> Path:
         logger.info(f"[{cfg.key}] Already downloaded at {dest} — skipping.")
         return dest
 
+    if not settings.roboflow_api_key:
+        raise RuntimeError("ROBOFLOW_API_KEY is not set in .env: downloading from Roboflow needs it.")
+
     # Ensure the parent exists but do NOT pre-create dest itself.
     # Pre-creating dest (even as empty) causes the Roboflow SDK to treat it as
     # an existing download and skip the transfer when overwrite=False.

@@ -26,9 +26,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # API keys
-    roboflow_api_key: str = Field(..., alias="ROBOFLOW_API_KEY")
-    google_api_key: str = Field(..., alias="GOOGLE_API_KEY")
+    # API keys. A deployed server has no use for the Roboflow key, and without a
+    # Google key it uses the fallback explanation and asks for no second opinion.
+    roboflow_api_key: str = Field("", alias="ROBOFLOW_API_KEY")
+    google_api_key: str = Field("", alias="GOOGLE_API_KEY")
 
     # Kaggle credentials (required only when downloading Kaggle datasets).
     # Two auth schemes exist; the client prefers the token and falls back to
@@ -106,6 +107,9 @@ class Settings(BaseSettings):
     )
     # Only turn off for development over plain http:// on a LAN address.
     ppb_cookie_secure: bool = Field(True, alias="PPB_COOKIE_SECURE")
+    # Other websites whose pages may call the API, separated by commas; "*" is
+    # any, and empty is none. The mobile app and the dashboard need none.
+    ppb_cors_origins: str = Field("*", alias="PPB_CORS_ORIGINS")
     ppb_user_session_hours: float = Field(12.0, alias="PPB_USER_SESSION_HOURS")
     ppb_user_idle_minutes: float = Field(120.0, alias="PPB_USER_IDLE_MINUTES")
     ppb_worker_session_hours: float = Field(12.0, alias="PPB_WORKER_SESSION_HOURS")
