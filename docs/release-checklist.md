@@ -21,15 +21,21 @@ check.** The notice and its review requirement are in
 [checks-api.md §5](checks-api.md#5-consent-mobile-app) and
 [§10, point 1](checks-api.md#10-decisions-on-the-review-questions).
 
-- [ ] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
+- [x] **The app keeps no copy of a photo** (Priyanka, one mobile PR with the
   next item). The app deletes its own copy once the check is over: when the
   worker leaves the Result screen, or straight away if the check failed; a
   sweep at start-up removes any left behind. Only its own cache, never a
   gallery original. History keeps the results without their photos.
-- [ ] **Picking a photo from the gallery is development-only** (the same
+  Done in #57; on phones in Expo Go (SDK 58), an iPhone and Harshit's
+  Android phone logged each copy going (leaving Result, a failed check,
+  and the start-up sweep), and nothing outside the app's cache was touched.
+- [x] **Picking a photo from the gallery is development-only** (the same
   PR). The Capture screen shows it only when `__DEV__` is true, so a release
   build takes photos with the camera only: a worker can't submit an old
   photo, or someone else's, and the app never asks for gallery access.
+  Done in #57, with tests that hide both entry points when `__DEV__` is
+  false. `photosPermission` stays in `mobile/app.json` until the EAS build
+  profiles exist (#57).
 - [ ] The brief ([privacy-check-brief.md](privacy-check-brief.md)) is sent to
   the company privacy reviewer. Send it once the two items above are merged,
   so the brief describes the app the reviewer is approving (the notice
@@ -49,7 +55,7 @@ check.** The notice and its review requirement are in
   Play's internal testing); and the server address it uses. A release build
   may refuse the plain `http://` that Expo Go allows, so the server likely
   needs HTTPS before the rollout.
-- [ ] **A check's upload works without `mobile/.env`** (Priyanka, before the
+- [x] **A check's upload works without `mobile/.env`** (Priyanka, before the
   release build). In SDK 58, Expo replaces the app's `fetch` with its own
   (`expo/fetch`), which can't send the photo as React Native's
   `{ uri, name, type }`, so the check fails with "Can't reach server"
@@ -60,6 +66,13 @@ check.** The notice and its review requirement are in
   the request carries the photo. Otherwise put the setting in the committed
   build configuration (for example `eas.json`'s `env`). Found in the Android
   test of #57.
+  Done in #60: the photo goes as a part that both `fetch`es can send (React
+  Native's `uri`, `name` and `type`, plus a `bytes()` reader for Expo's), with
+  tests that run Expo's own encoder. On phones in Expo Go (SDK 58), with
+  Expo's `fetch`: on an iPhone, three camera checks got a verdict and each
+  copy went on leaving Result; on Harshit's Android phone, with no
+  `mobile/.env` at all, a camera check stored the whole JPEG and a failed
+  check deleted its copy. React Native's `fetch` (the old flag) still uploads.
 - [ ] After approval, **Priyanka prepares the release build** with login,
   the photo notice, the name **PPB Check** and the new icon.
 - [ ] Verify the installed release build: the name and icon, sign-in,

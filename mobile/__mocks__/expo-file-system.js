@@ -1,9 +1,11 @@
 // In-memory stand-in for expo-file-system (jest has no device file system).
 // Node-module mocks next to node_modules apply automatically in every test.
-// Only what src/storage/photos.ts uses: File (exists, delete), Directory (exists, list),
+// Only what the app uses: File (exists, delete, bytes), Directory (exists, list),
 // Paths.cache, with uris like a phone's ("file:///…/cache/Camera/x.jpg").
-// Tests add files with __files.add(uri) and check them with __files.has(uri).
+// Tests add files with __files.add(uri) and check them with __files.has(uri);
+// __contents.set(uri, Uint8Array) gives a file the bytes File.bytes() returns.
 const files = new Set();
+const contents = new Map();
 
 const CACHE_URI = "file:///data/user/0/com.ppb.check/cache/";
 
@@ -30,6 +32,12 @@ class File {
   delete() {
     if (!files.has(this.uri)) throw new Error(`No file at ${this.uri}`);
     files.delete(this.uri);
+    contents.delete(this.uri);
+  }
+
+  async bytes() {
+    if (!files.has(this.uri)) throw new Error(`No file at ${this.uri}`);
+    return contents.get(this.uri) ?? new Uint8Array();
   }
 }
 
@@ -61,5 +69,6 @@ module.exports = {
   Directory,
   Paths,
   __files: files,
+  __contents: contents,
   __CACHE_URI: CACHE_URI,
 };
