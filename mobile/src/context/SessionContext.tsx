@@ -211,7 +211,9 @@ export function SessionProvider({
       const me = await getWorkerMe();
       setAuth({ kind: "signedIn", worker: me.worker, mustChangePin: me.must_change_pin });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      // By `code`, not the bare 401: at a wrong address (a router's own login page, say) a 401
+      // says nothing about this sign-in, so the token is kept for when the URL is right again.
+      if (err instanceof ApiError && err.code === "not_authenticated") {
         await clearToken();
         setAuth({ kind: "signedOut", notice: SESSION_ENDED });
       } else {

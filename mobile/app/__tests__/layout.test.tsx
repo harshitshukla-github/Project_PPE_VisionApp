@@ -6,7 +6,7 @@ import ChangePinScreen from "../change-pin";
 import RootLayout from "../_layout";
 import LoginScreen from "../login";
 import { NOT_PPB_SERVER, clearToken, getToken, setToken } from "../../src/api/client";
-import { METRO_MANIFEST, fail, mockRoutes, ok } from "../../src/testing/fixtures";
+import { METRO_MANIFEST, fail, failWithoutJson, mockRoutes, ok } from "../../src/testing/fixtures";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -113,6 +113,20 @@ describe("root layout sign-in gate (docs/auth-api.md §8)", () => {
     expect(screen.getByPlaceholderText("W-0042")).toBeTruthy();
     expect(screen.queryByText("HOME-STUB")).toBeNull();
     // The sign-in is kept: once the URL is fixed, the next start finds it again.
+    await expect(getToken()).resolves.toBe("tok-123");
+  });
+
+  it("keeps the sign-in when a wrong address answers 401, such as a router's login page", async () => {
+    await setToken("tok-123");
+    mockRoutes(mockFetch, {
+      "/jobs": failWithoutJson(401),
+      "/auth/worker/me": failWithoutJson(401),
+    });
+
+    await renderApp();
+
+    expect(await screen.findByText(NOT_PPB_SERVER)).toBeTruthy();
+    expect(screen.queryByText("Your session ended. Sign in again.")).toBeNull();
     await expect(getToken()).resolves.toBe("tok-123");
   });
 
