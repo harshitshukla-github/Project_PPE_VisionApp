@@ -2,6 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { Text } from "react-native";
 
+import { router } from "expo-router";
+
+import { useSession } from "../../src/context/SessionContext";
+import SettingsScreen from "../settings";
 import ChangePinScreen from "../change-pin";
 import RootLayout from "../_layout";
 import LoginScreen from "../login";
@@ -22,9 +26,15 @@ const ME = {
   expires_at: "2026-10-16T03:12:00Z",
 };
 
+/** Stands in for Result: pressing it is a request answering 401 not_authenticated there. */
+function ResultStub() {
+  const { expireSession } = useSession();
+  return <Text onPress={expireSession}>RESULT-STUB</Text>;
+}
+
 /**
- * The real root layout and the real Login / Change PIN screens, with plain
- * stand-ins for the camera-heavy tabs: this tests the routing gate only.
+ * The real root layout and the real Login / Change PIN / Settings screens, with
+ * plain stand-ins for the camera-heavy tabs: this tests the routing gate only.
  */
 async function renderApp() {
   return renderRouter(
@@ -37,19 +47,30 @@ async function renderApp() {
         return <Slot />;
       },
       "(tabs)/index": () => <Text>HOME-STUB</Text>,
-      result: () => <Text>RESULT-STUB</Text>,
+      result: ResultStub,
       "history-detail": () => <Text>DETAIL-STUB</Text>,
-      settings: () => <Text>SETTINGS-STUB</Text>,
+      settings: SettingsScreen,
     },
     { initialUrl: "/" },
   );
 }
 
+let warn: jest.SpyInstance;
+
 beforeEach(async () => {
+  warn = jest.spyOn(console, "warn");
   await AsyncStorage.clear();
   await clearToken();
   mockFetch.mockReset();
   await AsyncStorage.setItem("@ppb/server_url", "http://192.168.1.5:8000");
+});
+
+afterEach(() => {
+  // expo-router warns, once per link, about a guard's `redirectTo` that is a link and not a
+  // route name. It will stop supporting those.
+  const warnings = warn.mock.calls.map(([message]) => String(message));
+  warn.mockRestore();
+  expect(warnings.filter((message) => message.includes("redirectTo"))).toEqual([]);
 });
 
 describe("root layout sign-in gate (docs/auth-api.md §8)", () => {
@@ -138,5 +159,43 @@ describe("root layout sign-in gate (docs/auth-api.md §8)", () => {
 
     await waitFor(() => expect(screen.getByText("HOME-STUB")).toBeTruthy());
     expect(screen.queryByPlaceholderText("W-0042")).toBeNull();
+  });
+
+  it("goes to Login on logging out in Settings, with no way back into the app", async () => {
+    await setToken("tok-123");
+    mockRoutes(mockFetch, {
+      "/jobs": ok({}),
+      "/auth/worker/me": ok(ME),
+      "/auth/worker/logout": ok(),
+    });
+    const app = await renderApp();
+    expect(await screen.findByText("HOME-STUB")).toBeTruthy();
+    await act(async () => router.push("/settings"));
+
+    await act(async () => {
+      await fireEvent.press(await screen.findByTestId("logout-button"));
+    });
+
+    await waitFor(() => expect(app.getPathname()).toBe("/login"));
+    expect(screen.getByPlaceholderText("W-0042")).toBeTruthy();
+    expect(screen.queryByText("HOME-STUB")).toBeNull();
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it("goes to Login when the session ends on a screen above the tabs, with no way back", async () => {
+    await setToken("tok-123");
+    mockRoutes(mockFetch, { "/jobs": ok({}), "/auth/worker/me": ok(ME) });
+    const app = await renderApp();
+    expect(await screen.findByText("HOME-STUB")).toBeTruthy();
+    await act(async () => router.push("/result"));
+
+    await act(async () => {
+      await fireEvent.press(await screen.findByText("RESULT-STUB"));
+    });
+
+    expect(await screen.findByText("Your session ended. Sign in again.")).toBeTruthy();
+    expect(app.getPathname()).toBe("/login");
+    expect(screen.queryByText("RESULT-STUB")).toBeNull();
+    expect(router.canGoBack()).toBe(false);
   });
 });
