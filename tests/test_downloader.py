@@ -8,9 +8,16 @@ vests on the same images), so the shape is validated up front.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from src.data.downloader import _build_kaggle_registry, _is_valid_slug
+from src.data.downloader import (
+    ROBOFLOW_DATASETS,
+    _build_kaggle_registry,
+    _is_valid_slug,
+    download_roboflow_dataset,
+)
 from src.settings import settings
 
 DEFAULT_SLUG = "niravnaik/safety-helmet-and-reflective-jacket"
@@ -74,6 +81,15 @@ class TestRegistry:
         """Roboflow-only runs must still work with no Kaggle config."""
         monkeypatch.setattr(settings, "kaggle_ppe_dataset", "")
         assert _build_kaggle_registry() == []
+
+
+class TestRoboflowKey:
+    def test_missing_key_says_so(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The key is optional for a server, so the download has to ask for it."""
+        monkeypatch.setattr(settings, "roboflow_api_key", "")
+        with pytest.raises(RuntimeError, match="ROBOFLOW_API_KEY is not set"):
+            download_roboflow_dataset(ROBOFLOW_DATASETS[0], tmp_path / "raw")
+        assert not (tmp_path / "raw").exists()
 
 
 class TestArchiveVerification:
