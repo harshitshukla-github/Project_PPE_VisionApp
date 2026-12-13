@@ -25,18 +25,39 @@ import type {
 
 const SERVER_URL_KEY = "@ppb/server_url";
 
-/**
- * No sensible default — every dev network is different (INSTRUCTIONS.md §5:
- * localhost on the phone is the phone itself). Returns null until the
- * Settings screen (Phase 1) sets one.
- */
-export async function getServerUrl(): Promise<string | null> {
-  return AsyncStorage.getItem(SERVER_URL_KEY);
+function cleanUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
 }
 
-/** Persists the server base URL (e.g. "http://192.168.1.5:8000"), trimmed and without a trailing slash. */
+/**
+ * The server address this build came with, so a worker doesn't have to type
+ * one: EXPO_PUBLIC_SERVER_URL when the app was built (docs/deployment.md).
+ * Null when it wasn't set, as in development, where every network is different
+ * (INSTRUCTIONS.md §5: localhost on the phone is the phone itself).
+ */
+export function builtInServerUrl(): string | null {
+  // Expo puts the value into the bundle only where it is written out exactly like this.
+  return cleanUrl(process.env.EXPO_PUBLIC_SERVER_URL ?? "") || null;
+}
+
+/** The address saved in Settings, or else the built-in one. Null when there is neither. */
+export async function getServerUrl(): Promise<string | null> {
+  return (await AsyncStorage.getItem(SERVER_URL_KEY)) || builtInServerUrl();
+}
+
+/**
+ * Saves the server base URL (e.g. "http://192.168.1.5:8000"), trimmed and
+ * without a trailing slash. The built-in address, or an empty one, isn't saved
+ * but clears what was: the app then follows the built-in address, including
+ * when an update of the app changes it.
+ */
 export async function setServerUrl(url: string): Promise<void> {
-  await AsyncStorage.setItem(SERVER_URL_KEY, url.trim().replace(/\/+$/, ""));
+  const cleaned = cleanUrl(url);
+  if (!cleaned || cleaned === builtInServerUrl()) {
+    await AsyncStorage.removeItem(SERVER_URL_KEY);
+  } else {
+    await AsyncStorage.setItem(SERVER_URL_KEY, cleaned);
+  }
 }
 
 const WORKER_ID_KEY = "@ppb/worker_id";

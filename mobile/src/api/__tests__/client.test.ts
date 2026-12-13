@@ -47,6 +47,46 @@ describe("server URL persistence (Settings screen depends on this)", () => {
     await setServerUrl("  http://192.168.1.5:8000/  ");
     await expect(getServerUrl()).resolves.toBe("http://192.168.1.5:8000");
   });
+
+  describe("in a build with EXPO_PUBLIC_SERVER_URL set", () => {
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_SERVER_URL = " https://ppb.example.com/ ";
+    });
+    afterEach(() => {
+      delete process.env.EXPO_PUBLIC_SERVER_URL;
+    });
+
+    it("uses the built-in address, tidied, when none has been saved", async () => {
+      await expect(getServerUrl()).resolves.toBe("https://ppb.example.com");
+
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+      await getJobs();
+      expect(mockFetch.mock.calls[0][0]).toBe("https://ppb.example.com/api/v1/jobs");
+    });
+
+    it("lets an address saved in Settings win over it", async () => {
+      await setServerUrl("http://192.168.1.5:8000");
+      await expect(getServerUrl()).resolves.toBe("http://192.168.1.5:8000");
+    });
+
+    it("goes back to it when an empty address is saved", async () => {
+      await setServerUrl("http://192.168.1.5:8000");
+      await setServerUrl("  ");
+      await expect(getServerUrl()).resolves.toBe("https://ppb.example.com");
+    });
+
+    it("doesn't save the built-in address itself, so an update that changes it reaches the phone", async () => {
+      await setServerUrl("https://ppb.example.com/");
+      process.env.EXPO_PUBLIC_SERVER_URL = "https://new.example.com";
+      await expect(getServerUrl()).resolves.toBe("https://new.example.com");
+    });
+  });
+
+  it("treats an empty EXPO_PUBLIC_SERVER_URL as none", async () => {
+    process.env.EXPO_PUBLIC_SERVER_URL = "";
+    await expect(getServerUrl()).resolves.toBeNull();
+    delete process.env.EXPO_PUBLIC_SERVER_URL;
+  });
 });
 
 describe("requestJson error handling (exercised via getHealth/getJobs)", () => {
