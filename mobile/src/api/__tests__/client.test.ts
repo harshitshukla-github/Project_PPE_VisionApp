@@ -2,8 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as SecureStore from "expo-secure-store";
 
+import { METRO_MANIFEST } from "../../testing/fixtures";
 import {
   ApiError,
+  NOT_PPB_SERVER,
   answerConsent,
   changeWorkerPin,
   clearToken,
@@ -12,6 +14,7 @@ import {
   getJobs,
   getServerUrl,
   getToken,
+  getWorkerMe,
   postComplianceCheck,
   setServerUrl,
   setToken,
@@ -64,6 +67,31 @@ describe("requestJson error handling (exercised via getHealth/getJobs)", () => {
       status: 0,
       message: expect.stringContaining("Can't reach server"),
     });
+  });
+
+  it("refuses a successful answer that isn't the PPB server's, such as Metro's manifest", async () => {
+    await setServerUrl("http://192.168.1.5:8081");
+    await setToken("tok-123");
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => METRO_MANIFEST });
+
+    await expect(getWorkerMe()).rejects.toMatchObject({
+      name: "ApiError",
+      status: 0,
+      message: NOT_PPB_SERVER,
+    });
+  });
+
+  it("refuses a successful answer that isn't JSON at all, such as a web page", async () => {
+    await setServerUrl("http://192.168.1.1");
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError("JSON Parse error: Unexpected character: <");
+      },
+    });
+
+    await expect(getHealth()).rejects.toMatchObject({ status: 0, message: NOT_PPB_SERVER });
   });
 
   describe("logging what fetch really threw", () => {
@@ -193,7 +221,12 @@ describe("postComplianceCheck", () => {
     await setServerUrl("http://192.168.1.5:8000");
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ verdict: "PASS" }),
+      json: async () => ({
+        verdict: "PASS",
+        detections: [],
+        missing_equipment: [],
+        unverifiable_equipment: [],
+      }),
     });
 
     await postComplianceCheck({

@@ -2,6 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import SettingsScreen from "../settings";
+import { NOT_PPB_SERVER } from "../../src/api/client";
+import { METRO_MANIFEST } from "../../src/testing/fixtures";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -243,6 +245,22 @@ describe("SettingsScreen", () => {
     expect(
       await screen.findByText(/Not connected ✗ — Can't reach server/),
     ).toBeTruthy();
+  });
+
+  it("says the URL looks wrong, not Connected, when something other than the PPB server answers", async () => {
+    // Metro's port, for example: it answers "200" with the app's manifest on every path.
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => METRO_MANIFEST });
+
+    await render(<SettingsScreen />);
+
+    await fireEvent.changeText(
+      screen.getByPlaceholderText("http://192.168.1.5:8000"),
+      "http://192.168.68.116:8081",
+    );
+    await fireEvent.press(screen.getByText("Save & Test Connection"));
+
+    expect(await screen.findByText(`Not connected ✗ — ${NOT_PPB_SERVER}`)).toBeTruthy();
+    expect(screen.queryByText(/Connected ✓/)).toBeNull();
   });
 
   it("shows an error and does not save when the input is empty", async () => {

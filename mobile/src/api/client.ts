@@ -6,6 +6,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 
+import {
+  isComplianceCheck,
+  isConsent,
+  isHealth,
+  isJobs,
+  isWorkerLogin,
+  isWorkerMe,
+} from "./shapes";
 import type {
   ComplianceCheckResponse,
   ConsentState,
@@ -146,7 +154,20 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+/** A successful answer that isn't the PPB server's: most likely the URL in Settings is wrong. */
+export const NOT_PPB_SERVER =
+  "That address doesn't answer like the PPB server — check the URL in Settings.";
+
+/**
+ * @param isExpected Checks a successful JSON answer has what the caller relies on
+ *   (src/api/shapes.ts). One that doesn't, or isn't JSON at all, is refused with
+ *   NOT_PPB_SERVER rather than passed on to a screen.
+ */
+async function requestJson<T>(
+  path: string,
+  init?: RequestInit,
+  isExpected?: (body: unknown) => boolean,
+): Promise<T> {
   // Let a missing-server-URL ApiError propagate as-is (distinct message).
   const url = await apiUrl(path);
 
@@ -176,38 +197,53 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
-  return response.json() as Promise<T>;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  if (body === undefined || (isExpected && !isExpected(body))) {
+    if (__DEV__) console.warn(`[api] ${init?.method ?? "GET"} ${path}: the answer isn't the PPB server's`);
+    throw new ApiError(0, NOT_PPB_SERVER);
+  }
+  return body as T;
 }
 
-function postJson<T>(path: string, body: unknown): Promise<T> {
-  return requestJson<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+function postJson<T>(path: string, body: unknown, isExpected?: (body: unknown) => boolean): Promise<T> {
+  return requestJson<T>(
+    path,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    isExpected,
+  );
 }
 
 /** GET /api/v1/health — used for the Settings screen connection indicator. */
 export function getHealth(): Promise<HealthResponse> {
-  return requestJson<HealthResponse>("/health");
+  return requestJson<HealthResponse>("/health", undefined, isHealth);
 }
 
 /** GET /api/v1/jobs — populates the job dropdown. Never hardcode job categories. */
 export function getJobs(): Promise<JobsResponse> {
-  return requestJson<JobsResponse>("/jobs");
+  return requestJson<JobsResponse>("/jobs", undefined, isJobs);
 }
 
 /** POST /api/v1/auth/worker/login. The caller stores the returned token with setToken(). */
 export function workerLogin(workerId: string, pin: string): Promise<WorkerLoginResponse> {
-  return postJson<WorkerLoginResponse>("/auth/worker/login", {
-    worker_id: workerId.trim(),
-    pin,
-  });
+  return postJson<WorkerLoginResponse>(
+    "/auth/worker/login",
+    { worker_id: workerId.trim(), pin },
+    isWorkerLogin,
+  );
 }
 
 /** GET /api/v1/auth/worker/me — is the stored token still good, and does the PIN need changing? */
 export function getWorkerMe(): Promise<WorkerMeResponse> {
-  return requestJson<WorkerMeResponse>("/auth/worker/me");
+  return requestJson<WorkerMeResponse>("/auth/worker/me", undefined, isWorkerMe);
 }
 
 /** POST /api/v1/auth/worker/pin — swaps the issued PIN for one the worker chose. */
@@ -224,7 +260,7 @@ export function changeWorkerPin(currentPin: string, newPin: string): Promise<voi
  * who has chosen their own PIN (403 pin_change_required otherwise).
  */
 export function getConsent(): Promise<ConsentState> {
-  return requestJson<ConsentState>("/auth/worker/consent");
+  return requestJson<ConsentState>("/auth/worker/consent", undefined, isConsent);
 }
 
 /**
@@ -233,11 +269,15 @@ export function getConsent(): Promise<ConsentState> {
  * server answers 409 notice_changed with the current one in `body.notice`.
  */
 export function answerConsent(version: number, training: boolean): Promise<ConsentState> {
-  return requestJson<ConsentState>("/auth/worker/consent", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ version, training }),
-  });
+  return requestJson<ConsentState>(
+    "/auth/worker/consent",
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version, training }),
+    },
+    isConsent,
+  );
 }
 
 /**
@@ -306,8 +346,9 @@ export async function postComplianceCheck(
   formData.append("image", photoPart(params.imageUri) as unknown as Blob);
   formData.append("job_category", params.jobCategory);
 
-  return requestJson<ComplianceCheckResponse>("/compliance/check", {
-    method: "POST",
-    body: formData,
-  });
+  return requestJson<ComplianceCheckResponse>(
+    "/compliance/check",
+    { method: "POST", body: formData },
+    isComplianceCheck,
+  );
 }

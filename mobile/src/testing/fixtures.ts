@@ -14,6 +14,25 @@ export function ok(body: unknown = {}) {
   return { ok: true, status: 200, json: async () => body };
 }
 
+/**
+ * What Metro (Expo's development server) answers on every path, with "200": the app's
+ * manifest, cut down. A server URL set to Metro's port gets this instead of the PPB server's
+ * answers.
+ */
+export const METRO_MANIFEST = {
+  id: "5b3c0e0a-0000-4000-8000-000000000000",
+  createdAt: "2026-12-13T21:15:00.000Z",
+  runtimeVersion: "exposdk:58.0.0",
+  launchAsset: { key: "bundle", contentType: "application/javascript", url: "http://192.168.1.5:8081/entry.bundle" },
+  assets: [],
+  metadata: {},
+  extra: {
+    expoClient: { name: "mobile", slug: "mobile" },
+    expoGo: { debuggerHost: "192.168.1.5:8081", packagerOpts: { dev: true } },
+    scopeKey: "@anonymous/mobile",
+  },
+};
+
 /** A fetch Response stand-in for a failed request, with the backend's error body. */
 export function fail(status: number, body: Record<string, unknown>) {
   return { ok: false, status, json: async () => body };
