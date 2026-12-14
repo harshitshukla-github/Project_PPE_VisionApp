@@ -67,6 +67,7 @@ export function problemFrom(err: unknown, fallback: string): Problem {
     case "not_authenticated":
       return { message: "Your session ended. Sign in again.", tone: "error" };
     default:
-      return { message: err.message, tone: "error" };
+      // Any other 5xx is the server's trouble too (a 502 while it restarts, say), so it's amber.
+      return { message: err.message, tone: err.status >= 500 ? "notice" : "error" };
   }
 }

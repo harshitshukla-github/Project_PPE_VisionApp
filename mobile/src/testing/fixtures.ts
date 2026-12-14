@@ -38,7 +38,26 @@ export function fail(status: number, body: Record<string, unknown>) {
   return { ok: false, status, json: async () => body };
 }
 
-type FakeResponse = ReturnType<typeof ok> | ReturnType<typeof fail> | { ok: true; status: 204 };
+/**
+ * A failed request whose answer isn't JSON: the HTTPS proxy's own 413 or 502 (deploy/Caddyfile),
+ * with no body, or another machine's web page. Over HTTPS there is no status text either.
+ */
+export function failWithoutJson(status: number) {
+  return {
+    ok: false,
+    status,
+    statusText: "",
+    json: async (): Promise<unknown> => {
+      throw new SyntaxError("JSON Parse error: Unexpected end of input");
+    },
+  };
+}
+
+type FakeResponse =
+  | ReturnType<typeof ok>
+  | ReturnType<typeof fail>
+  | ReturnType<typeof failWithoutJson>
+  | { ok: true; status: 204 };
 
 export const noContent: FakeResponse = { ok: true, status: 204 };
 

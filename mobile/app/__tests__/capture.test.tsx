@@ -5,7 +5,7 @@ import { Text } from "react-native";
 import CaptureScreen from "../(tabs)/capture";
 import { clearToken, setToken } from "../../src/api/client";
 import { SessionProvider, useSession } from "../../src/context/SessionContext";
-import { SIGNED_IN, fail, mockRoutes, ok } from "../../src/testing/fixtures";
+import { SIGNED_IN, fail, failWithoutJson, mockRoutes, ok } from "../../src/testing/fixtures";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -215,6 +215,20 @@ describe("CaptureScreen", () => {
     expect(await screen.findByText(/Try again shortly/)).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getByTestId("auth-probe")).toHaveTextContent("signed-in");
+  });
+
+  it.each([
+    [413, "The photo is too large. Take a new one and try again."],
+    [502, "The server is busy. Try again in a minute."],
+  ])("tells the worker what to do when the HTTPS proxy answers %i without JSON", async (status, message) => {
+    checkAnswer = () => failWithoutJson(status);
+    await openCamera();
+
+    await fireEvent.press(screen.getByTestId("shutter-button"));
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/HTTP/)).toBeNull();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("shows an inline error banner when the check request fails", async () => {
