@@ -33,7 +33,9 @@ docker compose -f deploy/compose.yaml exec server \
 ```
 
 - Dashboard: `https://<domain>/admin/`
-- In the app, Settings → Backend server URL: `https://<domain>`
+- In the app, Settings → Backend server URL: `https://<domain>`. A build made
+  with `EXPO_PUBLIC_SERVER_URL=https://<domain>` already has it, so workers
+  type nothing; an address saved in Settings still wins over it.
 - Health: `https://<domain>/api/v1/health`
 - Logs: `docker compose -f deploy/compose.yaml logs -f server`
 
