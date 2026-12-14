@@ -16,6 +16,16 @@ happens to their photos, and say either:
 
 The questions at the end are the points we're least sure about.
 
+## Where it's used
+
+- The app is for a client's work sites in **Texas, United States**. The
+  people photographed are workers there.
+- The server, with its database and photos, will run on a rented machine in
+  the United States. Which hosting company, and whether the account is the
+  client's or ours, isn't decided yet.
+- The notice says "the company's server". A worker will probably take that to
+  mean their employer (question 2).
+
 ## The notice, as a worker sees it
 
 The app shows it after a worker signs in and sets their own PIN, before the
@@ -41,6 +51,10 @@ today).
 **Taking and keeping photos**
 - The worker is photographed to check their safety equipment (hard hat, vest,
   gloves and so on) for the job they're doing.
+- The detector looks for equipment and for people in the photo. It doesn't
+  recognise faces, measure a face or hand, or work out who someone is: that
+  comes from the worker's sign-in, or from the worker ID sent with a check
+  made without signing in. Faces and hands can be seen in the stored photos.
 - The server keeps a photo only once the worker has answered the notice.
   A check made before that, or without signing in, is recorded without its
   photo. If the app can't fetch the notice, checks still work and no photo is
@@ -70,6 +84,9 @@ today).
   switch it off.
 - The copy sent is re-saved (and shrunk if large), without location or other
   camera details. It still shows the person.
+- Gemini is asked only whether the missing equipment is worn, never who the
+  person is.
+- We haven't set or checked which country Google processes the photo in.
 - Explanations of a failed check send Gemini text only, never the photo.
 
 **How long**
@@ -96,25 +113,42 @@ today).
 - A developer setting that saves every upload exactly as received is off by
   default, and must stay off in real use.
 
+## Texas law: what we found
+
+We aren't lawyers. These are the Texas laws that looked closest, read on the
+state's own site on 2026-12-14, so you can confirm or correct them. It isn't a
+full list: we haven't looked at federal law or employment law.
+
+| Law (Texas Business & Commerce Code) | What it says | Why it may or may not apply |
+|---|---|---|
+| [§ 503.001](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.503.htm), biometric identifiers | Tell people and get their consent before capturing a retina or iris scan, fingerprint, voiceprint, or record of hand or face geometry for a commercial purpose. Sharing one is restricted, it must be destroyed within a year of no longer being needed, and the penalty is up to $25,000 per violation | We store ordinary photos and make no face or hand measurements. Is a photo alone a "record of hand or face geometry"? |
+| [Chapter 541](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.541.htm), Texas Data Privacy and Security Act | Gives people rights over their personal data | It leaves out people acting in an employment context (§ 541.001) and data used within a person's work role (§ 541.003(15)). Does using photos to train the detector stay within that role? |
+| [§ 521.053](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.521.htm), data breaches | Tell the people affected within 60 days if sensitive personal information is taken | We store names, worker IDs, photos and check results, and no ID, bank or health records. Does any of it count as "sensitive personal information" (§ 521.002)? |
+
 ## Questions for you
 
 1. **Copies already used for training.** After a worker withdraws, a copy
    already exported for training (and anything a model learned from it)
    isn't removed. Does the notice need to say so?
-2. **Where training happens.** Training may run on a rented cloud computer,
-   so exported photos may leave the company's server. Does the notice need to
-   say where photos are processed?
+2. **Whose server, and where.** If the client doesn't run the server itself,
+   is "the company's server" still accurate, or should the notice name who
+   runs it? Training may run on a rented cloud computer, so exported photos
+   may leave that server. Does the notice need to say where photos are
+   stored and processed, or that someone outside the United States could see
+   them, if that's the case?
 3. **Changed periods.** Is it acceptable that a longer period applies to
    photos already stored, before the worker has answered the new notice? If
    not, we can change how the system applies it.
 4. **Google.** Should the notice say more about Google's handling of the
    photo (for example, whether Google uses it to train its own models, under
    the terms we have with Google)?
-5. **The law that applies,** for the country where the app is used: does it
-   require anything the notice doesn't cover? For example, a named contact
-   for privacy questions, or a way to complain.
-6. **Reading level and language.** Site workers may not read English well.
-   Is one English version enough, or does it need translations?
+5. **The law that applies in Texas.** Is our reading of the three laws above
+   right, and does any other law apply? Does any of them require something
+   the notice doesn't cover? For example, a named contact for privacy
+   questions, or a way to complain.
+6. **Reading level and language.** Site workers may not read English well,
+   and some may read Spanish better. The app and the notice are in English
+   only. Is that enough, or is a Spanish version needed?
 
 Please send your answer, or the changes you want, to Harshit. Wording changes
 go into the server (`src/checks/consent.py`), and the app shows the new
