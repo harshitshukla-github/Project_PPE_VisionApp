@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 
-import { ApiError, getHealth, getServerUrl, setServerUrl } from "../src/api/client";
+import { ApiError, builtInServerUrl, getHealth, getServerUrl, setServerUrl } from "../src/api/client";
 import { problemFrom, type Problem } from "../src/api/problems";
 import type { HealthResponse, PhotoNotice } from "../src/api/types";
 import { PhotoNoticeView } from "../src/components/PhotoNoticeView";
@@ -29,19 +29,22 @@ type ConnectionStatus =
  *
  * Persists the backend base URL (INSTRUCTIONS.md §5 — never hardcode it,
  * since every dev's LAN IP differs and "localhost" on a phone means the
- * phone itself) and verifies it against GET /health.
+ * phone itself) and verifies it against GET /health. A build that comes with
+ * an address uses that until another is saved here; saving an empty field goes
+ * back to it.
  */
 export default function SettingsScreen() {
   const router = useRouter();
   const { auth, signOut } = useSession();
   const [urlInput, setUrlInput] = useState("");
   const [status, setStatus] = useState<ConnectionStatus>({ kind: "idle" });
+  const builtIn = builtInServerUrl();
 
   useEffect(() => {
     (async () => {
-      const saved = await getServerUrl();
-      if (saved) {
-        setUrlInput(saved);
+      const current = await getServerUrl();
+      if (current) {
+        setUrlInput(current);
         await checkConnection();
       }
     })();
@@ -61,13 +64,13 @@ export default function SettingsScreen() {
   }
 
   async function handleSave() {
-    const trimmed = urlInput.trim();
-    if (!trimmed) {
+    if (!urlInput.trim() && !builtIn) {
       setStatus({ kind: "error", message: "Enter a server URL first." });
       return;
     }
-    await setServerUrl(trimmed);
-    setUrlInput(trimmed.replace(/\/+$/, ""));
+    await setServerUrl(urlInput);
+    // What the app uses now: tidied, or the built-in address if the field was empty.
+    setUrlInput((await getServerUrl()) ?? "");
     await checkConnection();
   }
 
@@ -90,18 +93,25 @@ export default function SettingsScreen() {
         style={styles.input}
         value={urlInput}
         onChangeText={setUrlInput}
-        placeholder="http://192.168.1.5:8000"
+        placeholder={builtIn ?? "http://192.168.1.5:8000"}
         placeholderTextColor="#999"
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="off"
         keyboardType="url"
       />
-      <Text style={styles.hint}>
-        Use your computer&apos;s LAN IP, not "localhost" — on a phone,
-        localhost means the phone itself. Android emulators (not physical
-        phones) should use 10.0.2.2 instead of the host IP.
-      </Text>
+      {builtIn ? (
+        <Text style={styles.hint}>
+          The app already has its server address, {builtIn}. Change it only if your
+          supervisor gives you another one. To go back, clear the field and save.
+        </Text>
+      ) : (
+        <Text style={styles.hint}>
+          Use your computer&apos;s LAN IP, not "localhost" — on a phone,
+          localhost means the phone itself. Android emulators (not physical
+          phones) should use 10.0.2.2 instead of the host IP.
+        </Text>
+      )}
 
       <Pressable style={styles.button} onPress={handleSave}>
         <Text style={styles.buttonText}>Save &amp; Test Connection</Text>

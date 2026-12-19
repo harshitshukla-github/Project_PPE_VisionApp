@@ -67,6 +67,19 @@ describe("problemFrom (docs/auth-api.md §3, by `code`)", () => {
     expect(problem.message).toContain("Try again shortly");
   });
 
+  it.each([500, 502, 504])("a %i is amber too: the server's trouble, not the worker's", (status) => {
+    const err = new ApiError(status, "The server is busy. Try again in a minute.");
+    expect(problemFrom(err, "x")).toEqual({
+      message: "The server is busy. Try again in a minute.",
+      tone: "notice",
+    });
+  });
+
+  it("a photo over the size limit (413) is red: the worker should take another", () => {
+    const err = new ApiError(413, "The photo is too large. Take a new one and try again.");
+    expect(problemFrom(err, "x").tone).toBe("error");
+  });
+
   it("network failures keep their own message in red", () => {
     const err = new ApiError(0, "Can't reach server — check the URL in Settings.");
     expect(problemFrom(err, "x")).toEqual({

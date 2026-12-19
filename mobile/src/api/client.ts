@@ -25,18 +25,39 @@ import type {
 
 const SERVER_URL_KEY = "@ppb/server_url";
 
-/**
- * No sensible default — every dev network is different (INSTRUCTIONS.md §5:
- * localhost on the phone is the phone itself). Returns null until the
- * Settings screen (Phase 1) sets one.
- */
-export async function getServerUrl(): Promise<string | null> {
-  return AsyncStorage.getItem(SERVER_URL_KEY);
+function cleanUrl(url: string): string {
+  return url.trim().replace(/\/+$/, "");
 }
 
-/** Persists the server base URL (e.g. "http://192.168.1.5:8000"), trimmed and without a trailing slash. */
+/**
+ * The server address this build came with, so a worker doesn't have to type
+ * one: EXPO_PUBLIC_SERVER_URL when the app was built (docs/deployment.md).
+ * Null when it wasn't set, as in development, where every network is different
+ * (INSTRUCTIONS.md §5: localhost on the phone is the phone itself).
+ */
+export function builtInServerUrl(): string | null {
+  // Expo puts the value into the bundle only where it is written out exactly like this.
+  return cleanUrl(process.env.EXPO_PUBLIC_SERVER_URL ?? "") || null;
+}
+
+/** The address saved in Settings, or else the built-in one. Null when there is neither. */
+export async function getServerUrl(): Promise<string | null> {
+  return (await AsyncStorage.getItem(SERVER_URL_KEY)) || builtInServerUrl();
+}
+
+/**
+ * Saves the server base URL (e.g. "http://192.168.1.5:8000"), trimmed and
+ * without a trailing slash. The built-in address, or an empty one, isn't saved
+ * but clears what was: the app then follows the built-in address, including
+ * when an update of the app changes it.
+ */
 export async function setServerUrl(url: string): Promise<void> {
-  await AsyncStorage.setItem(SERVER_URL_KEY, url.trim().replace(/\/+$/, ""));
+  const cleaned = cleanUrl(url);
+  if (!cleaned || cleaned === builtInServerUrl()) {
+    await AsyncStorage.removeItem(SERVER_URL_KEY);
+  } else {
+    await AsyncStorage.setItem(SERVER_URL_KEY, cleaned);
+  }
 }
 
 const WORKER_ID_KEY = "@ppb/worker_id";
@@ -128,35 +149,58 @@ async function apiUrl(path: string): Promise<string> {
   return `${base}/api/v1${path}`;
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
-  try {
-    const body = await response.json();
-    const code = typeof body?.code === "string" ? body.code : undefined;
-    const retryAfterS =
-      typeof body?.retry_after_s === "number" ? body.retry_after_s : undefined;
-    let message: string;
-    if (typeof body?.detail === "string") {
-      message = body.detail;
-    } else if (Array.isArray(body?.detail)) {
-      message = body.detail
-        .map((d: { msg?: string }) => d.msg ?? JSON.stringify(d))
-        .join(", ");
-    } else {
-      message = JSON.stringify(body);
-    }
-    const whole = body && typeof body === "object" && !Array.isArray(body) ? body : undefined;
-    return new ApiError(response.status, message, code, retryAfterS, whole);
-  } catch {
-    return new ApiError(
-      response.status,
-      response.statusText || `HTTP ${response.status}`,
-    );
-  }
-}
-
-/** A successful answer that isn't the PPB server's: most likely the URL in Settings is wrong. */
+/** An answer that isn't the PPB server's: most likely the URL in Settings is wrong. */
 export const NOT_PPB_SERVER =
   "That address doesn't answer like the PPB server — check the URL in Settings.";
+
+/**
+ * Words for a failed answer that carries none of the PPB server's own. It comes
+ * from the HTTPS proxy in front of it (deploy/Caddyfile: 413 for a photo over
+ * 25 MB, 502 while the server restarts), from the server crashing on the
+ * request (500, plain text), or from something that isn't the PPB server at all.
+ */
+function wordsForStatus(status: number): string {
+  if (status === 413) return "The photo is too large. Take a new one and try again.";
+  if (status === 502 || status === 503 || status === 504) {
+    return "The server is busy. Try again in a minute.";
+  }
+  if (status >= 500) {
+    return "Something went wrong on the server. Try again in a minute. If it keeps happening, tell your supervisor.";
+  }
+  // The PPB server explains every other refusal itself, even for an unknown path.
+  return NOT_PPB_SERVER;
+}
+
+/** The server's own sentence from an error body (docs/auth-api.md §3), if it has one. */
+function detailOf(body: unknown): string | undefined {
+  const detail = (body as { detail?: unknown } | null | undefined)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d: { msg?: string } | null) => d?.msg ?? JSON.stringify(d)).join(", ");
+  }
+  return undefined;
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    body = undefined;
+  }
+  const message = detailOf(body) || wordsForStatus(response.status);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return new ApiError(response.status, message);
+  }
+  const whole = body as Record<string, unknown>;
+  return new ApiError(
+    response.status,
+    message,
+    typeof whole.code === "string" ? whole.code : undefined,
+    typeof whole.retry_after_s === "number" ? whole.retry_after_s : undefined,
+    whole,
+  );
+}
 
 /**
  * @param isExpected Checks a successful JSON answer has what the caller relies on

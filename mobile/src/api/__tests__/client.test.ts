@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as SecureStore from "expo-secure-store";
 
-import { METRO_MANIFEST } from "../../testing/fixtures";
+import { METRO_MANIFEST, fail, failWithoutJson } from "../../testing/fixtures";
 import {
   ApiError,
   NOT_PPB_SERVER,
@@ -46,6 +46,46 @@ describe("server URL persistence (Settings screen depends on this)", () => {
   it("round-trips a URL, trimmed and without a trailing slash", async () => {
     await setServerUrl("  http://192.168.1.5:8000/  ");
     await expect(getServerUrl()).resolves.toBe("http://192.168.1.5:8000");
+  });
+
+  describe("in a build with EXPO_PUBLIC_SERVER_URL set", () => {
+    beforeEach(() => {
+      process.env.EXPO_PUBLIC_SERVER_URL = " https://ppb.example.com/ ";
+    });
+    afterEach(() => {
+      delete process.env.EXPO_PUBLIC_SERVER_URL;
+    });
+
+    it("uses the built-in address, tidied, when none has been saved", async () => {
+      await expect(getServerUrl()).resolves.toBe("https://ppb.example.com");
+
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) });
+      await getJobs();
+      expect(mockFetch.mock.calls[0][0]).toBe("https://ppb.example.com/api/v1/jobs");
+    });
+
+    it("lets an address saved in Settings win over it", async () => {
+      await setServerUrl("http://192.168.1.5:8000");
+      await expect(getServerUrl()).resolves.toBe("http://192.168.1.5:8000");
+    });
+
+    it("goes back to it when an empty address is saved", async () => {
+      await setServerUrl("http://192.168.1.5:8000");
+      await setServerUrl("  ");
+      await expect(getServerUrl()).resolves.toBe("https://ppb.example.com");
+    });
+
+    it("doesn't save the built-in address itself, so an update that changes it reaches the phone", async () => {
+      await setServerUrl("https://ppb.example.com/");
+      process.env.EXPO_PUBLIC_SERVER_URL = "https://new.example.com";
+      await expect(getServerUrl()).resolves.toBe("https://new.example.com");
+    });
+  });
+
+  it("treats an empty EXPO_PUBLIC_SERVER_URL as none", async () => {
+    process.env.EXPO_PUBLIC_SERVER_URL = "";
+    await expect(getServerUrl()).resolves.toBeNull();
+    delete process.env.EXPO_PUBLIC_SERVER_URL;
   });
 });
 
@@ -167,20 +207,38 @@ describe("requestJson error handling (exercised via getHealth/getJobs)", () => {
     });
   });
 
-  it("falls back to statusText when the error body isn't JSON", async () => {
+  it.each([
+    [413, "The photo is too large. Take a new one and try again."],
+    [502, "The server is busy. Try again in a minute."],
+    [503, "The server is busy. Try again in a minute."],
+    [504, "The server is busy. Try again in a minute."],
+    [500, expect.stringMatching(/^Something went wrong on the server.*tell your supervisor\.$/)],
+    [401, NOT_PPB_SERVER],
+    [404, NOT_PPB_SERVER],
+  ])("a %i without JSON says what to do, not the status code", async (status, message) => {
+    await setServerUrl("https://ppb.example.com");
+    mockFetch.mockResolvedValueOnce(failWithoutJson(status));
+
+    await expect(getJobs()).rejects.toMatchObject({ name: "ApiError", status, message });
+  });
+
+  it("doesn't show the status text either, when there is one", async () => {
     await setServerUrl("http://192.168.1.5:8000");
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      statusText: "Internal Server Error",
-      json: async () => {
-        throw new SyntaxError("Unexpected end of JSON input");
-      },
-    });
+    mockFetch.mockResolvedValueOnce({ ...failWithoutJson(502), statusText: "Bad Gateway" });
 
     await expect(getJobs()).rejects.toMatchObject({
-      status: 500,
-      message: "Internal Server Error",
+      message: "The server is busy. Try again in a minute.",
+    });
+  });
+
+  it("shows plain words, never raw JSON, for an error body without the server's `detail`", async () => {
+    await setServerUrl("https://ppb.example.com");
+    mockFetch.mockResolvedValueOnce(fail(502, { error: { code: 502, reason: "backend_down" } }));
+
+    await expect(getJobs()).rejects.toMatchObject({
+      status: 502,
+      message: "The server is busy. Try again in a minute.",
+      code: undefined,
     });
   });
 });

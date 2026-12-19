@@ -301,3 +301,48 @@ describe("SettingsScreen", () => {
     ).toBeTruthy();
   });
 });
+
+describe("SettingsScreen in a build that comes with its server address", () => {
+  const BUILT_IN = "https://ppb.example.com";
+  const health = {
+    ok: true,
+    status: 200,
+    json: async () => ({ status: "ok", model_loaded: true, model_name: "yolo11l", device: "cpu" }),
+  };
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_SERVER_URL = BUILT_IN;
+    mockFetch.mockResolvedValue(health);
+  });
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_SERVER_URL;
+  });
+
+  it("shows and tests that address with nothing typed, and drops the advice for developers", async () => {
+    await render(<SettingsScreen />);
+
+    expect(await screen.findByText("Connected ✓ — yolo11l on cpu")).toBeTruthy();
+    expect(screen.getByDisplayValue(BUILT_IN)).toBeTruthy();
+    expect(mockFetch).toHaveBeenCalledWith(`${BUILT_IN}/api/v1/health`, undefined);
+    expect(screen.getByText(/The app already has its server address/)).toBeTruthy();
+    expect(screen.queryByText(/LAN IP/)).toBeNull();
+  });
+
+  it("uses another address once saved, and goes back when the field is cleared and saved", async () => {
+    await render(<SettingsScreen />);
+    const input = await screen.findByDisplayValue(BUILT_IN);
+
+    await fireEvent.changeText(input, "http://192.168.68.116:8000");
+    await fireEvent.press(screen.getByText("Save & Test Connection"));
+    await waitFor(() =>
+      expect(mockFetch).toHaveBeenLastCalledWith("http://192.168.68.116:8000/api/v1/health", undefined),
+    );
+
+    await fireEvent.changeText(screen.getByDisplayValue("http://192.168.68.116:8000"), "");
+    await fireEvent.press(screen.getByText("Save & Test Connection"));
+
+    expect(await screen.findByDisplayValue(BUILT_IN)).toBeTruthy();
+    expect(mockFetch).toHaveBeenLastCalledWith(`${BUILT_IN}/api/v1/health`, undefined);
+    expect(screen.queryByText(/Enter a server URL first/)).toBeNull();
+  });
+});
