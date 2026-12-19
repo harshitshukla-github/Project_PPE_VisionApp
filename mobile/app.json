@@ -8,10 +8,7 @@
     "scheme": "ppbmobile",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "infoPlist": {
-        "NSFaceIDUsageDescription": "Used to confirm your identity before starting a compliance check."
-      }
+      "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
@@ -39,14 +36,13 @@
           "photosPermission": "Allow the app to access your photos to select a PPE compliance image for testing."
         }
       ],
-      [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Allow the app to use Face ID to confirm your identity."
-        }
-      ],
       "expo-status-bar",
-      "expo-secure-store"
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ]
     ]
   }
 }
