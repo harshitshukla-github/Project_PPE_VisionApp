@@ -116,14 +116,15 @@ today).
 ## Texas law: what we found
 
 We aren't lawyers. These are the Texas laws that looked closest, read on the
-state's own site on 2026-12-14, so you can confirm or correct them. It isn't a
-full list: we haven't looked at federal law or employment law.
+state's own site on 2026-12-14 (and again on 2026-12-19), so you can confirm
+or correct them. It isn't a full list: we haven't looked at federal law or
+employment law.
 
 | Law (Texas Business & Commerce Code) | What it says | Why it may or may not apply |
 |---|---|---|
-| [§ 503.001](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.503.htm), biometric identifiers | Tell people and get their consent before capturing a retina or iris scan, fingerprint, voiceprint, or record of hand or face geometry for a commercial purpose. Sharing one is restricted, it must be destroyed within a year of no longer being needed, and the penalty is up to $25,000 per violation | We store ordinary photos and make no face or hand measurements. Is a photo alone a "record of hand or face geometry"? |
+| [§ 503.001](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.503.htm), biometric identifiers | Tell people and get their consent before capturing a retina or iris scan, fingerprint, voiceprint, or record of hand or face geometry for a commercial purpose. Sharing one is restricted, it must be destroyed within a year of no longer being needed, and the penalty is up to $25,000 per violation. Since 2026-01-01 (§ 503.001(e)(2)), the section doesn't apply to training, processing or storing them to develop an AI model, unless the system is used to identify a specific person; if data kept for training is later used for another commercial purpose, the section applies to it again (§ 503.001(f)) | We store ordinary photos and make no face or hand measurements. Is a photo alone a "record of hand or face geometry"? If it is: the photos exported for training may fall under the AI exception, since the detector never identifies anyone, but each photo is first taken for the check and kept 90 days for supervisors to review, and the exception may not cover that |
 | [Chapter 541](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.541.htm), Texas Data Privacy and Security Act | Gives people rights over their personal data | It leaves out people acting in an employment context (§ 541.001) and data used within a person's work role (§ 541.003(15)). Does using photos to train the detector stay within that role? |
-| [§ 521.053](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.521.htm), data breaches | Tell the people affected within 60 days if sensitive personal information is taken | We store names, worker IDs, photos and check results, and no ID, bank or health records. Does any of it count as "sensitive personal information" (§ 521.002)? |
+| [§ 521.053](https://statutes.capitol.texas.gov/Docs/BC/htm/BC.521.htm), data breaches | Tell the people affected within 60 days if sensitive personal information is taken, and the attorney general within 30 days if at least 250 Texans are affected (§ 521.053(i)) | "Sensitive personal information" is a name together with a Social Security, driver's license, government ID or financial account number, or information about a person's health (§ 521.002). We store names, worker IDs, photos and check results, and none of those numbers or health records. Does any of it count? |
 
 ## Questions for you
 
