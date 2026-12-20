@@ -365,6 +365,13 @@ answer instead of hard-coding ranges:
 
 - `confirm: true` means the dashboard shows the old and new value and asks
   for confirmation before saving.
+- `hardhat_position` (`on`, `shadow`, `off`; default `on`): whether a hard
+  hat counts only when it sits on top of the person. `on`: a hard hat found
+  elsewhere, such as in a hand, counts as not found, so Gemini decides, or a
+  supervisor when Gemini is off. `shadow`: the server logs where it would
+  have applied, and the verdict doesn't change. `off`: any hard hat in the
+  photo counts, as before. Without `models/yolo11n.pt` (docs/deployment.md)
+  every value behaves as `off`.
 - `confidence_threshold` is limited to 0.25–0.80. At very low thresholds
   almost anything counts as a detection, which produces false passes, the
   worst failure for a safety check. Tighten the range further if the

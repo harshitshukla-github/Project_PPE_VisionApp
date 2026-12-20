@@ -174,6 +174,41 @@ def fake_detector() -> FakeDetector:
     return FakeDetector()
 
 
+class FakePersonFinder:
+    """Stands in for PersonFinder: returns ``people`` and counts the calls."""
+
+    def __init__(self, people: list[list[float]] | None = None) -> None:
+        self.people: list[list[float]] = people or []
+        self.calls = 0
+
+    def find(self, image: object) -> list[list[float]]:
+        self.calls += 1
+        return [list(p) for p in self.people]
+
+
+@pytest.fixture(autouse=True)
+def no_person_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Startup never loads the real person model in tests.
+
+    Without one the hard hat position rule is skipped, as on a server
+    missing the file. Tests of the rule use :func:`fake_person_finder`.
+    """
+    from src.api import deps, main
+
+    monkeypatch.setattr(main, "init_person_finder", lambda device=None: None)
+    monkeypatch.setattr(deps, "_person_finder", None)
+
+
+@pytest.fixture
+def fake_person_finder(monkeypatch: pytest.MonkeyPatch) -> FakePersonFinder:
+    """A person finder the API uses; set ``.people`` per test."""
+    from src.api import deps
+
+    finder = FakePersonFinder()
+    monkeypatch.setattr(deps, "_person_finder", finder)
+    return finder
+
+
 @pytest.fixture
 def api_client(fake_detector: FakeDetector, monkeypatch: pytest.MonkeyPatch) -> Iterator:
     """FastAPI TestClient wired to the fake detector.

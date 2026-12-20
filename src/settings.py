@@ -70,6 +70,16 @@ class Settings(BaseSettings):
     )
     ppb_gemini_timeout_s: float = Field(20.0, alias="PPB_GEMINI_TIMEOUT_S")
 
+    # Whether a hard hat counts only when it sits at the top of the person, so
+    # one held in a hand isn't taken as worn (INSTRUCTIONS.md §3.1). "on": a
+    # hard hat elsewhere counts as not found, and Gemini decides. "shadow": the
+    # position is logged and the verdict doesn't change. "off": any hard hat in
+    # the photo counts. People are found by a stock COCO model in models/.
+    ppb_hardhat_position: Literal["off", "shadow", "on"] = Field(
+        "on", alias="PPB_HARDHAT_POSITION"
+    )
+    ppb_person_model: str = Field("yolo11n.pt", alias="PPB_PERSON_MODEL")
+
     # Tracking
     mlflow_tracking_uri: str = Field(
         "sqlite:///runs/mlflow.db", alias="MLFLOW_TRACKING_URI"
