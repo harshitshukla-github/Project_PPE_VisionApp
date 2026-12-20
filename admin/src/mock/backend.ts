@@ -66,6 +66,11 @@ const SETTING_DEFINITIONS: SettingDefinition[] = [
     description: "How sure Gemini must be for its answer to change a verdict.", default: 0.75,
   },
   {
+    name: "hardhat_position", type: "choice", min: null, max: null, step: null, choices: ["on", "shadow", "off"], confirm: false,
+    description: "Whether a hard hat counts only when it sits on top of the person. On: one found elsewhere, such as in a hand, goes to Gemini, or to review when Gemini is off. Shadow: only logged. Off: any hard hat in the photo counts.",
+    default: "on",
+  },
+  {
     name: "worker_auth", type: "choice", min: null, max: null, step: null, choices: ["optional", "required"], confirm: true,
     description: "Whether a check needs a worker login (auth-api.md §5).", default: "optional",
   },

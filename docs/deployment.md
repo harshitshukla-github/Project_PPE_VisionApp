@@ -11,8 +11,12 @@ which gives it an `https://` address. Any provider or an on-site machine works.
   record: it answers on IPv4 only. Ports 80 and 443 must be open to the
   internet. Caddy needs them to get its certificate, and phones only accept a
   server with a real one.
-- The model files. They are not in git: copy `yolo11l_ppe_best.pt` and
-  `yolo11l_ppe_best.metrics.json` into `models/`.
+- The model files. They are not in git: copy `yolo11l_ppe_best.pt`,
+  `yolo11l_ppe_best.metrics.json` and `yolo11n.pt` into `models/`.
+  `yolo11n.pt` (5.6 MB) is Ultralytics' stock COCO model, which finds the
+  person so a hard hat held in a hand doesn't pass. The server can't
+  download it: without the file it starts, logs a warning, and counts a
+  hard hat wherever it is in the photo.
 
 ## Setting it up
 

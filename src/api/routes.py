@@ -12,7 +12,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 
-from src.api.deps import get_detector
+from src.admin import runtime
+from src.api.deps import get_detector, get_person_finder
 from src.api.errors import ApiError
 from src.auth.deps import SignedInWorker, worker_for_check, worker_or_user_when_required
 from src.checks.record import record_check
@@ -21,13 +22,15 @@ from src.inference.compliance import (
     MatrixUnavailableError,
     apply_verification,
     check_compliance,
+    hardhat_position,
     load_job_matrix,
 )
-from src.inference.detector import PPEDetector
+from src.inference.detector import PersonFinder, PPEDetector
 from src.inference.gemini_explainer import explain_failure
 from src.inference.gemini_verifier import verify_items
 from src.inference.schemas import (
     ComplianceResponse,
+    Detection,
     DetectionResponse,
     HealthResponse,
     ModelInfoResponse,
@@ -192,6 +195,7 @@ async def compliance_check(
         "carries a worker token; required without one (docs/auth-api.md §5).",
     ),
     detector: PPEDetector = Depends(get_detector),
+    person_finder: PersonFinder | None = Depends(get_person_finder),
     signed_in: SignedInWorker | None = Depends(worker_for_check),
 ) -> ComplianceResponse:
     """Full compliance check: detect → verify against Job PPE Matrix →
@@ -200,7 +204,8 @@ async def compliance_check(
     1. YOLO detects, and the Job PPE Matrix gives a first verdict: ``PASS``,
        ``FAIL`` (a violation class was positively detected) or
        ``NEEDS_REVIEW`` (a required item was not found, which is not proof it
-       is absent).
+       is absent). A hard hat that isn't on top of the person counts as not
+       found (:func:`_hardhat_off_head`).
     2. On ``NEEDS_REVIEW`` the photo goes to Gemini, which judges each
        undetected item as worn, not worn or uncertain. That settles the
        verdict as ``PASS`` or ``FAIL`` where Gemini is confident, and leaves
@@ -232,7 +237,8 @@ async def compliance_check(
 
     array, upload = await _decode_upload(image)
     detections, elapsed_ms = detector.detect(array)
-    result = check_compliance(detections, job_category)
+    off_head = _hardhat_off_head(array, detections, matrix[job_category], person_finder)
+    result = check_compliance(detections, job_category, hardhat_off_head=off_head)
 
     gemini_invoked = False
     verification = None
@@ -283,6 +289,56 @@ async def compliance_check(
         upload=upload, width=width, height=height, confidence_threshold=detector.confidence,
     )
     return response
+
+
+_warned_no_person_finder = False
+
+
+def _hardhat_off_head(
+    array: np.ndarray,
+    detections: list[Detection],
+    requirements: JobRequirements,
+    person_finder: PersonFinder | None,
+) -> bool:
+    """Whether the hard hat found should count as not found, because it isn't on the head.
+
+    Follows the ``hardhat_position`` setting: ``on`` applies the rule,
+    ``shadow`` only logs it, ``off`` skips it. The person finder only runs
+    when the answer could matter: the job needs a hard hat, one was found,
+    and no bare head was (that is a ``FAIL`` already).
+
+    Args:
+        array: The photo, upright.
+        detections: The detector's findings in it.
+        requirements: The job's requirements.
+        person_finder: None when its model file is missing; the rule is then skipped.
+
+    Returns:
+        True only when the setting is ``on`` and a person was found whose
+        head none of the hard hats is on.
+    """
+    global _warned_no_person_finder
+    mode = runtime.get("hardhat_position")
+    found = {d.class_name for d in detections}
+    if (
+        mode == "off"
+        or "hardhat" not in requirements.required
+        or "hardhat" not in found
+        or "no_hardhat" in found
+    ):
+        return False
+    if person_finder is None:
+        if not _warned_no_person_finder:
+            logger.warning(
+                f"hardhat_position is {mode}, but the person model isn't loaded "
+                "(see the startup log): every hard hat found counts."
+            )
+            _warned_no_person_finder = True
+        return False
+    position = hardhat_position(detections, person_finder.find(array))
+    if position == "off_head":
+        logger.info(f"The hard hat found isn't on the person's head (hardhat_position={mode}).")
+    return mode == "on" and position == "off_head"
 
 
 @router.get("/jobs")

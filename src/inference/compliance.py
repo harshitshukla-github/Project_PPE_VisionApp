@@ -34,6 +34,14 @@ Second opinion:
     neither model could judge. Detector ``PASS`` and ``FAIL`` are never
     reopened.
 
+Hard hat position:
+    A hard hat held in a hand is still a hard hat to the detector, so on its
+    own it would pass. :func:`hardhat_position` compares the hard hat with
+    the person found by :class:`~src.inference.detector.PersonFinder`; one
+    that isn't on top of the person counts as not found, so the check goes
+    to Gemini like any other miss (setting ``hardhat_position``). With no
+    person found, a hard hat counts as before.
+
 Where the matrix comes from:
     With ``DATABASE_URL`` set, the matrix is read from PostgreSQL (seeded
     from ``configs/job_matrix.yaml`` by ``cli.py db seed``, then edited by
@@ -57,6 +65,7 @@ import threading
 import time
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from loguru import logger
@@ -70,6 +79,15 @@ VIOLATION_TO_ITEM: dict[str, str] = {
     "no_hardhat": "hardhat",
     "no_vest": "safety_vest",
 }
+
+#: How far down the person's box the top of a worn hard hat may be, as a share
+#: of the person's height. Measured on the test split (2026-12-20): hard hats
+#: held at the waist or under an arm start 0.27–0.64 down, so 0.30 would
+#: already let one through.
+HARDHAT_TOP_SHARE = 0.25
+#: How far beside the person's box a hard hat's centre may be, as a share of
+#: the box's width.
+HARDHAT_SIDE_SHARE = 0.10
 
 
 class JobRequirements(BaseModel):
@@ -198,15 +216,57 @@ def _database_matrix() -> dict[str, JobRequirements]:
         return _db_cache
 
 
+def hardhat_position(
+    detections: list[Detection],
+    people: list[list[float]],
+) -> Literal["on_head", "off_head"] | None:
+    """Say whether a hard hat found sits on top of the person in the photo.
+
+    The person is the largest one found: the app asks for a full-body photo
+    of one worker. A hard hat is on their head when its centre is within
+    their box (plus :data:`HARDHAT_SIDE_SHARE` each side) and its top edge is
+    no lower than :data:`HARDHAT_TOP_SHARE` of the way down. The top edge,
+    not the centre, because in a close-up the hard hat's box covers the whole
+    head. A hard hat above the person's box counts as on the head: the box
+    often starts at the brow.
+
+    Args:
+        detections: Output of :meth:`PPEDetector.detect`.
+        people: Output of :meth:`PersonFinder.find`.
+
+    Returns:
+        ``"on_head"`` if any hard hat is on the person's head, ``"off_head"``
+        if none is (held in a hand, say, or worn by someone else), and None
+        when it can't tell: no hard hat or no person found.
+    """
+    hats = [d.bbox for d in detections if d.class_name == "hardhat"]
+    if not hats or not people:
+        return None
+    x1, y1, x2, y2 = max(people, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
+    width, height = x2 - x1, max(y2 - y1, 1.0)
+    for hx1, hy1, hx2, _ in hats:
+        centre = (hx1 + hx2) / 2
+        beside = HARDHAT_SIDE_SHARE * width
+        if x1 - beside <= centre <= x2 + beside and hy1 <= y1 + HARDHAT_TOP_SHARE * height:
+            return "on_head"
+    return "off_head"
+
+
 def check_compliance(
     detections: list[Detection],
     job_category: str,
+    *,
+    hardhat_off_head: bool = False,
 ) -> ComplianceResult:
     """Verify detections against a job's PPE requirements.
 
     Args:
         detections: Output of :meth:`PPEDetector.detect`.
         job_category: Key into the Job PPE Matrix (e.g. ``"welder"``).
+        hardhat_off_head: The hard hat found isn't on the person's head
+            (:func:`hardhat_position`), so it counts as not found. That isn't
+            proof it isn't worn, so the verdict is at most ``NEEDS_REVIEW``
+            and Gemini decides.
 
     Returns:
         Populated :class:`ComplianceResult`.
@@ -222,6 +282,8 @@ def check_compliance(
     requirements = matrix[job_category]
 
     detected_classes = {d.class_name for d in detections}
+    if hardhat_off_head:
+        detected_classes.discard("hardhat")
 
     missing = [item for item in requirements.required if item not in detected_classes]
     violations = [
@@ -255,7 +317,8 @@ def check_compliance(
     )
     logger.info(
         f"Compliance [{job_category}]: {verdict.value} "
-        f"(missing={missing or 'none'}, violations={violations or 'none'})"
+        f"(missing={missing or 'none'}, violations={violations or 'none'}"
+        f"{', hard hat not on the head' if hardhat_off_head else ''})"
     )
     return result
 

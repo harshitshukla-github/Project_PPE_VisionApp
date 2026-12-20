@@ -11,6 +11,8 @@ Usage::
 
     detector = PPEDetector()               # uses PPB_MODEL_NAME from .env
     detections, elapsed_ms = detector.detect("worker.jpg")
+
+    people = PersonFinder().find("worker.jpg")   # person boxes, stock COCO model
 """
 
 from __future__ import annotations
@@ -136,3 +138,79 @@ class PPEDetector:
     def image_size(self) -> int:
         """Inference image size used for prediction."""
         return settings.ppb_img_size
+
+
+class PersonFinder:
+    """Finds people in a photo with a stock COCO model (class 0 is ``person``).
+
+    Our PPE model has a ``person`` class but in practice never outputs it, so
+    the hard hat position rule
+    (:func:`src.inference.compliance.hardhat_position`) uses this model
+    instead. It gives boxes only: no face or body points.
+
+    Args:
+        weights_path: Checkpoint to load. Defaults to ``PPB_PERSON_MODEL`` in
+            ``models/``.
+        device: Inference device. Defaults to ``settings.ppb_device``.
+        confidence: Minimum confidence for a person to count.
+
+    Raises:
+        FileNotFoundError: If the checkpoint isn't there.
+        ValueError: If the checkpoint's class 0 isn't ``person``.
+    """
+
+    PERSON_CLASS = 0
+
+    def __init__(
+        self,
+        weights_path: Path | None = None,
+        device: str | None = None,
+        confidence: float = 0.35,
+    ) -> None:
+        self.weights_path = weights_path or MODELS_DIR / settings.ppb_person_model
+        self.device = device or settings.ppb_device
+        self.confidence = confidence
+
+        if not self.weights_path.exists():
+            raise FileNotFoundError(
+                f"No person model at {self.weights_path}. Copy Ultralytics' stock "
+                f"{self.weights_path.name} into {self.weights_path.parent} "
+                "(docs/deployment.md)."
+            )
+
+        from ultralytics import YOLO  # noqa: PLC0415 — heavy import deferred
+
+        self._model = YOLO(str(self.weights_path))
+        if self._model.names.get(self.PERSON_CLASS) != "person":
+            raise ValueError(
+                f"{self.weights_path} isn't a COCO model: its class 0 is "
+                f"{self._model.names.get(self.PERSON_CLASS)!r}, not 'person'."
+            )
+        logger.success(f"PersonFinder ready: {self.weights_path.name} on device={self.device}")
+
+    def find(self, image: str | Path | np.ndarray | Any) -> list[list[float]]:
+        """Return the boxes ``[x1, y1, x2, y2]`` of the people in an image.
+
+        Args:
+            image: Anything ultralytics ``predict`` accepts, as for
+                :meth:`PPEDetector.detect`.
+
+        Returns:
+            One box per person found, in pixel coordinates.
+        """
+        start = time.perf_counter()
+        results = self._model.predict(
+            source=image,
+            classes=[self.PERSON_CLASS],
+            conf=self.confidence,
+            imgsz=settings.ppb_img_size,
+            device=self.device,
+            verbose=False,
+        )
+        people = [
+            [round(float(v), 1) for v in box.xyxy[0].tolist()] for box in results[0].boxes
+        ]
+        logger.debug(
+            f"find(): {len(people)} people in {(time.perf_counter() - start) * 1000:.1f} ms"
+        )
+        return people
