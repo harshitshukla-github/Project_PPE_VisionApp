@@ -74,6 +74,12 @@ treated "not detected" as "not worn". Two things changed:
    answer usually settles it as `PASS` or `FAIL`; `NEEDS_REVIEW` is what
    remains when Gemini could not see the item either (out of frame, too
    dark, photo too small) or Gemini was unreachable.
+3. A hard hat counts only when it sits on top of the person. One held in a
+   hand or lying nearby counts as not found, so it goes to Gemini like any
+   other miss (Gemini treats an item in the hand as not worn). The
+   detector's box for it stays in `detections`, so `hardhat` can be in
+   both `detections` and `missing_equipment`: it was seen, but not on the
+   head. The admin setting `hardhat_position` switches this off.
 
 `verdict_source` tells you who decided: `"detector"` or
 `"detector+gemini"`. `verification.items` carries Gemini's finding and a

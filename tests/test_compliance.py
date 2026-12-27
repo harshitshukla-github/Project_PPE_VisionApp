@@ -5,12 +5,20 @@ from __future__ import annotations
 import pytest
 
 from src.inference.compliance import (
+    HARDHAT_TOP_SHARE,
     VIOLATION_TO_ITEM,
     apply_verification,
     check_compliance,
+    hardhat_position,
     load_job_matrix,
 )
-from src.inference.schemas import GeminiVerification, ItemStatus, ItemVerification, Verdict
+from src.inference.schemas import (
+    Detection,
+    GeminiVerification,
+    ItemStatus,
+    ItemVerification,
+    Verdict,
+)
 from tests.conftest import make_detection
 
 
@@ -266,3 +274,78 @@ class TestGeminiResolution:
         apply_verification(review, _verification(safety_vest=("worn", 0.95)), 0.75)
         assert review.verdict is Verdict.NEEDS_REVIEW
         assert review.missing_equipment == ["safety_vest"]
+
+
+# A standing worker 100 px wide and 400 px tall: a worn hard hat's top edge is
+# at most 100 px (HARDHAT_TOP_SHARE) below the top of the box.
+PERSON = [100.0, 100.0, 200.0, 500.0]
+
+
+def _hat(x1: float, y1: float, x2: float, y2: float) -> Detection:
+    return Detection(class_name="hardhat", confidence=0.9, bbox=[x1, y1, x2, y2])
+
+
+class TestHardhatPosition:
+    """Is the hard hat found on the person's head, or somewhere else?"""
+
+    def test_hat_on_the_head(self) -> None:
+        assert hardhat_position([_hat(120, 80, 180, 130)], [PERSON]) == "on_head"
+
+    def test_hat_held_at_the_waist(self) -> None:
+        assert hardhat_position([_hat(150, 300, 210, 350)], [PERSON]) == "off_head"
+
+    def test_top_edge_decides_not_the_centre(self) -> None:
+        """In a close-up the hard hat's box covers the whole head, so its centre is low."""
+        assert hardhat_position([_hat(100, 90, 200, 400)], [PERSON]) == "on_head"
+
+    def test_top_edge_exactly_at_the_limit_is_on_the_head(self) -> None:
+        top = PERSON[1] + HARDHAT_TOP_SHARE * (PERSON[3] - PERSON[1])
+        assert hardhat_position([_hat(120, top, 180, top + 40)], [PERSON]) == "on_head"
+        assert hardhat_position([_hat(120, top + 1, 180, top + 41)], [PERSON]) == "off_head"
+
+    def test_hat_beside_the_person(self) -> None:
+        assert hardhat_position([_hat(260, 100, 300, 140)], [PERSON]) == "off_head"
+
+    def test_hat_just_past_the_side_of_the_box_still_counts(self) -> None:
+        """The box can be narrower than the head's outline: 10% each side is allowed."""
+        assert hardhat_position([_hat(190, 100, 220, 140)], [PERSON]) == "on_head"
+
+    def test_largest_person_is_the_worker(self) -> None:
+        """A hard hat on someone small in the background isn't the worker's."""
+        bystander = [400.0, 100.0, 430.0, 200.0]
+        on_bystander = _hat(405, 95, 425, 115)
+        assert hardhat_position([on_bystander], [bystander, PERSON]) == "off_head"
+
+    def test_one_hat_on_the_head_is_enough(self) -> None:
+        hats = [_hat(150, 300, 210, 350), _hat(120, 80, 180, 130)]
+        assert hardhat_position(hats, [PERSON]) == "on_head"
+
+    def test_cannot_tell_without_a_person(self) -> None:
+        assert hardhat_position([_hat(120, 80, 180, 130)], []) is None
+
+    def test_cannot_tell_without_a_hat(self) -> None:
+        assert hardhat_position([make_detection("safety_vest")], [PERSON]) is None
+
+
+class TestHardhatOffHead:
+    """A hard hat not on the head counts as not found: doubt, not a breach."""
+
+    def test_counts_as_not_found(self, compliant_detections) -> None:
+        result = check_compliance(compliant_detections, "general_labor", hardhat_off_head=True)
+        assert result.verdict is Verdict.NEEDS_REVIEW
+        assert result.missing_equipment == ["hardhat"]
+        assert result.violations_detected == []
+
+    def test_missing_items_stay_head_to_toe(self) -> None:
+        dets = [make_detection("hardhat"), make_detection("safety_vest")]
+        result = check_compliance(dets, "general_labor", hardhat_off_head=True)
+        assert result.missing_equipment == ["hardhat", "boots"]
+
+    def test_bare_head_still_fails(self) -> None:
+        dets = [make_detection("hardhat"), make_detection("no_hardhat")]
+        result = check_compliance(dets, "general_labor", hardhat_off_head=True)
+        assert result.verdict is Verdict.FAIL
+        assert result.violations_detected == ["no_hardhat"]
+
+    def test_default_is_unchanged(self, compliant_detections) -> None:
+        assert check_compliance(compliant_detections, "general_labor").verdict is Verdict.PASS

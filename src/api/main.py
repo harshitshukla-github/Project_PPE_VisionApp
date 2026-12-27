@@ -24,7 +24,7 @@ from sqlalchemy.exc import OperationalError
 from src.api.admin_routes import router as admin_router
 from src.api.auth_routes import router as auth_router
 from src.api.dashboard import MOUNT_PATH, NOT_BUILT, DashboardFiles
-from src.api.deps import init_detector
+from src.api.deps import init_detector, init_person_finder
 from src.api.errors import ApiError, api_error_handler
 from src.api.middleware import add_middleware
 from src.api.routes import router
@@ -46,6 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     model_name = os.environ.get(MODEL_ENV_VAR) or None
     device = os.environ.get(DEVICE_ENV_VAR) or None
     detector = init_detector(model_name=model_name, device=device)
+    init_person_finder(device=device)
 
     # Fail at startup, with the fix in the message, rather than answer every
     # check with a 503 because the database was never migrated or seeded.

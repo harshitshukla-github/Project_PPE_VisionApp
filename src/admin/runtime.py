@@ -56,6 +56,13 @@ DEFINITIONS: tuple[SettingDef, ...] = (
         min=0.50, max=1.00, step=0.05,
     ),
     SettingDef(
+        "hardhat_position", "choice", "ppb_hardhat_position",
+        "Whether a hard hat counts only when it sits on top of the person. On: one found "
+        "elsewhere, such as in a hand, goes to Gemini, or to review when Gemini is off. "
+        "Shadow: only logged. Off: any hard hat in the photo counts.",
+        choices=("on", "shadow", "off"),
+    ),
+    SettingDef(
         "worker_auth", "choice", "ppb_worker_auth",
         "Whether a check needs a worker login (auth-api.md §5).",
         choices=("optional", "required"), confirm=True,
