@@ -27,13 +27,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow the app to use the camera to capture a PPE compliance photo."
+          "cameraPermission": "Allow the app to use the camera to capture a PPE compliance photo.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow the app to access your photos to select a PPE compliance image for testing."
+          "photosPermission": "Allow the app to access your photos to select a PPE compliance image for testing.",
+          "microphonePermission": false
         }
       ],
       "expo-status-bar",
