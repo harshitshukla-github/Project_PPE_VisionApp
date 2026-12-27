@@ -57,7 +57,9 @@ function RootStack() {
   // Where a worker belongs right now. Every guarded group redirects here when its guard turns
   // off: since SDK 58 the router's own fallback is the anchor or the first unguarded route in its
   // own order (Settings, here), not the next screen in this list.
-  const home = !signedIn ? "/login" : mustChangePin ? "/change-pin" : showNotice ? "/photo-notice" : "/";
+  // A route name, as in the list below, and not a link ("/login"): the router then swaps the
+  // screens in one step, and links here are deprecated.
+  const home = !signedIn ? "login" : mustChangePin ? "change-pin" : showNotice ? "photo-notice" : "(tabs)";
 
   return (
     <Stack>
