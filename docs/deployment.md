@@ -6,7 +6,11 @@ which gives it an `https://` address. Any provider or an on-site machine works.
 
 ## What the machine needs
 
-- Docker with Compose, 4 GB of memory and 20 GB of free disk. No GPU.
+- Docker with Compose and BuildKit, 4 GB of memory and 20 GB of free disk. No
+  GPU. On Ubuntu's own packages that is
+  `sudo apt-get install docker.io docker-compose-v2 docker-buildx`:
+  `docker.io` alone has no BuildKit, and the build then stops with "the
+  --mount option requires BuildKit". Docker's own packages include it.
 - A domain name whose DNS `A` record points at the machine, and no `AAAA`
   record: it answers on IPv4 only. Ports 80 and 443 must be open to the
   internet. Caddy needs them to get its certificate, and phones only accept a
