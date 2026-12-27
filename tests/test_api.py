@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 
 import src.api.routes as routes
-from src.inference.schemas import GeminiVerification, ItemStatus, ItemVerification
+from src.inference.compliance import JobRequirements
+from src.inference.schemas import Detection, GeminiVerification, ItemStatus, ItemVerification
 from src.settings import settings
-from tests.conftest import make_detection
+from tests.conftest import FakePersonFinder, make_detection
 
 
 @pytest.fixture(autouse=True)
@@ -315,3 +316,104 @@ class TestGeminiSecondOpinion:
         body = response.json()
         assert body["verdict"] == "FAIL"
         assert body["violations_detected"] == ["no_hardhat"]
+
+
+class TestHardhatPosition:
+    """A hard hat in the photo that isn't on the worker's head (INSTRUCTIONS.md §3.1)."""
+
+    WORKER = [100.0, 100.0, 200.0, 500.0]
+    ON_HEAD = [120.0, 80.0, 180.0, 130.0]
+    IN_HAND = [150.0, 300.0, 210.0, 350.0]
+
+    @staticmethod
+    def _detections(hat_bbox: list[float]) -> list[Detection]:
+        return [
+            Detection(class_name="hardhat", confidence=0.9, bbox=hat_bbox),
+            make_detection("safety_vest", 0.9), make_detection("boots", 0.8),
+        ]
+
+    def _check(self, client, image_bytes) -> dict:
+        return TestGeminiSecondOpinion._check(client, image_bytes).json()
+
+    def test_hat_in_hand_goes_to_gemini_which_sees_it_not_worn(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes, monkeypatch
+    ) -> None:
+        calls = TestGeminiSecondOpinion._fake_verifier(monkeypatch, "not_worn")
+        fake_detector.detections = self._detections(self.IN_HAND)
+        fake_person_finder.people = [self.WORKER]
+        body = self._check(api_client, sample_image_bytes)
+        assert calls == [("general_labor", ["hardhat"])]
+        assert body["verdict"] == "FAIL"
+        assert body["missing_equipment"] == ["hardhat"]
+        assert body["verdict_source"] == "detector+gemini"
+        assert body["explanation"]
+        assert "hardhat" in [d["class"] for d in body["detections"]]
+
+    def test_hat_in_hand_cleared_when_gemini_sees_it_worn(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes, monkeypatch
+    ) -> None:
+        TestGeminiSecondOpinion._fake_verifier(monkeypatch, "worn")
+        fake_detector.detections = self._detections(self.IN_HAND)
+        fake_person_finder.people = [self.WORKER]
+        body = self._check(api_client, sample_image_bytes)
+        assert (body["verdict"], body["verdict_source"]) == ("PASS", "detector+gemini")
+
+    def test_hat_in_hand_without_gemini_needs_review(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes
+    ) -> None:
+        """Gemini unavailable (no key in tests): a person decides, never a PASS."""
+        fake_detector.detections = self._detections(self.IN_HAND)
+        fake_person_finder.people = [self.WORKER]
+        body = self._check(api_client, sample_image_bytes)
+        assert body["verdict"] == "NEEDS_REVIEW"
+        assert body["missing_equipment"] == ["hardhat"]
+
+    def test_hat_on_head_passes_without_gemini(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes, monkeypatch
+    ) -> None:
+        calls = TestGeminiSecondOpinion._fake_verifier(monkeypatch, "not_worn")
+        fake_detector.detections = self._detections(self.ON_HEAD)
+        fake_person_finder.people = [self.WORKER]
+        body = self._check(api_client, sample_image_bytes)
+        assert (body["verdict"], body["verdict_source"]) == ("PASS", "detector")
+        assert calls == []
+        assert fake_person_finder.calls == 1
+
+    def test_no_person_found_counts_the_hat_as_before(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes
+    ) -> None:
+        fake_detector.detections = self._detections(self.IN_HAND)
+        assert self._check(api_client, sample_image_bytes)["verdict"] == "PASS"
+        assert fake_person_finder.calls == 1
+
+    def test_without_the_person_model_the_hat_counts_as_before(
+        self, api_client, fake_detector, sample_image_bytes
+    ) -> None:
+        fake_detector.detections = self._detections(self.IN_HAND)
+        assert self._check(api_client, sample_image_bytes)["verdict"] == "PASS"
+
+    @pytest.mark.parametrize(("mode", "finder_calls"), [("shadow", 1), ("off", 0)])
+    def test_shadow_and_off_leave_the_verdict_alone(
+        self, mode, finder_calls, api_client, fake_detector, fake_person_finder,
+        sample_image_bytes, monkeypatch,
+    ) -> None:
+        monkeypatch.setattr(settings, "ppb_hardhat_position", mode)
+        fake_detector.detections = self._detections(self.IN_HAND)
+        fake_person_finder.people = [self.WORKER]
+        assert self._check(api_client, sample_image_bytes)["verdict"] == "PASS"
+        assert fake_person_finder.calls == finder_calls
+
+    def test_bare_head_fails_without_looking_for_people(
+        self, api_client, fake_detector, fake_person_finder, sample_image_bytes
+    ) -> None:
+        fake_detector.detections = [*self._detections(self.IN_HAND), make_detection("no_hardhat")]
+        fake_person_finder.people = [self.WORKER]
+        assert self._check(api_client, sample_image_bytes)["verdict"] == "FAIL"
+        assert fake_person_finder.calls == 0
+
+    def test_job_without_a_hard_hat_never_looks_for_people(self) -> None:
+        finder = FakePersonFinder([self.WORKER])
+        off = routes._hardhat_off_head(
+            None, self._detections(self.IN_HAND), JobRequirements(required=["safety_vest"]), finder
+        )
+        assert (off, finder.calls) == (False, 0)

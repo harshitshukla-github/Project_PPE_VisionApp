@@ -398,8 +398,11 @@ class TestSettings:
     def test_each_setting_describes_itself(self, admin: Browser) -> None:
         listed = {s["name"]: s for s in admin.get("/settings").json()}
         assert set(listed) == {"confidence_threshold", "gemini_verify",
-                               "gemini_min_confidence", "worker_auth", "store_photos",
-                               "photo_review_days", "photo_training_days"}
+                               "gemini_min_confidence", "hardhat_position", "worker_auth",
+                               "store_photos", "photo_review_days", "photo_training_days"}
+        position = listed["hardhat_position"]
+        assert (position["type"], position["choices"], position["value"]) == (
+            "choice", ["on", "shadow", "off"], "on")
         assert (listed["store_photos"]["type"], listed["store_photos"]["confirm"]) == ("boolean", True)
         review, training = listed["photo_review_days"], listed["photo_training_days"]
         assert (review["min"], review["max"], review["step"], review["value"]) == (7, 3650, 1, 90)
