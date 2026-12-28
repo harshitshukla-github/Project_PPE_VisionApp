@@ -28,10 +28,24 @@ function titleCase(key: string): string {
     .join(" ");
 }
 
-/** Violation classes (no_*) are red, "person" is a neutral locator box, everything else is a compliant PPE item. */
-function boxColor(detectionClass: string): string {
+/**
+ * Violation classes (no_*) are red, "person" is a neutral locator box, an item
+ * found but not counted as worn is amber, everything else is a compliant PPE item.
+ */
+function boxColor(detectionClass: string, notWorn: boolean): string {
   if (detectionClass === "person") return "#607d8b";
+  if (notWorn) return "#b8860b";
   return detectionClass.startsWith("no_") ? "#c0392b" : "#1a7f37";
+}
+
+/**
+ * Items the detector found that still don't count as worn: they are in both
+ * `detections` and `missing_equipment`. Today that is a hard hat that isn't on
+ * the person's head, such as one held in a hand (INSTRUCTIONS.md §3.1).
+ */
+function foundButNotWorn(result: ComplianceCheckResponse): Set<string> {
+  const found = new Set(result.detections.map((d) => d.class));
+  return new Set(result.missing_equipment.filter((item) => found.has(item)));
 }
 
 interface CheckResultViewProps {
@@ -53,9 +67,11 @@ interface CheckResultViewProps {
 function PhotoWithBoxes({
   imageUri,
   detections,
+  notWorn,
 }: {
   imageUri: string;
   detections: Detection[];
+  notWorn: Set<string>;
 }) {
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
@@ -106,7 +122,7 @@ function PhotoWithBoxes({
         top,
         width: (x2 - x1) * scale,
         height,
-        color: boxColor(d.class),
+        color: boxColor(d.class, notWorn.has(d.class)),
         label: `${titleCase(d.class)} ${Math.round(d.confidence * 100)}%`,
         labelLeft: offsetX + x1 * scale - 2,
         // Above the box normally; below it when there isn't room above (e.g. a hardhat near the top of frame).
@@ -179,7 +195,8 @@ function presentationFor(verdict: string) {
  * How one Gemini finding is shown to the worker.
  *
  * "not_worn" is only shown as such when the backend actually turned it into a
- * FAIL. The backend downgrades findings below its confidence threshold to
+ * FAIL. It reads "Not worn", not "Not seen": the item may be in the photo
+ * without being worn, such as a hard hat held in a hand. The backend downgrades findings below its confidence threshold to
  * "unknown" without telling us the threshold, so a low-confidence "not_worn"
  * on a NEEDS_REVIEW result must read as "couldn't confirm" — and its reason
  * ("no vest visible") is withheld, since it reads as an accusation the
@@ -197,7 +214,7 @@ function describeFinding(
     result.verdict === "FAIL" &&
     result.missing_equipment.includes(finding.item)
   ) {
-    return { label: "Not seen", tone: "fail", reason: finding.reason };
+    return { label: "Not worn", tone: "fail", reason: finding.reason };
   }
   return {
     label: "Couldn't confirm",
@@ -223,10 +240,13 @@ export default function CheckResultView({ result, imageUri }: CheckResultViewPro
   const isFail = presentation.tone === "fail";
   const isReview = presentation.tone === "review";
   const findings = result.verification?.items ?? [];
+  const notWorn = foundButNotWorn(result);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.container}>
-      {imageUri && <PhotoWithBoxes imageUri={imageUri} detections={result.detections} />}
+      {imageUri && (
+        <PhotoWithBoxes imageUri={imageUri} detections={result.detections} notWorn={notWorn} />
+      )}
 
       <View style={styles.verdictRow}>
         <Text style={[styles.verdictIcon, toneStyle]}>{presentation.icon}</Text>
@@ -258,11 +278,17 @@ export default function CheckResultView({ result, imageUri }: CheckResultViewPro
       {result.detections.length > 0 && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Detected</Text>
-          {result.detections.map((d, i) => (
-            <Text key={`${d.class}-${i}`} style={styles.listItem}>
-              {titleCase(d.class)} — {Math.round(d.confidence * 100)}%
-            </Text>
-          ))}
+          {result.detections.map((d, i) =>
+            notWorn.has(d.class) ? (
+              <Text key={`${d.class}-${i}`} style={[styles.listItem, styles.amberColor]}>
+                {titleCase(d.class)} — {Math.round(d.confidence * 100)}%, not counted as worn
+              </Text>
+            ) : (
+              <Text key={`${d.class}-${i}`} style={styles.listItem}>
+                {titleCase(d.class)} — {Math.round(d.confidence * 100)}%
+              </Text>
+            ),
+          )}
         </View>
       )}
 

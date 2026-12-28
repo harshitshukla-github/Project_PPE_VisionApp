@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import CheckResultView from "../CheckResultView";
-import type { ComplianceCheckResponse } from "../../api/types";
+import type { ComplianceCheckResponse, Detection } from "../../api/types";
 
 const FAIL_RESULT: ComplianceCheckResponse = {
   worker_id: "W-0042",
@@ -242,7 +242,7 @@ describe("CheckResultView Gemini second opinion", () => {
     );
 
     expect(screen.getByText("Missing equipment")).toBeTruthy();
-    expect(screen.getByText("Safety Vest — Not seen")).toHaveStyle({ color: "#c0392b" });
+    expect(screen.getByText("Safety Vest — Not worn")).toHaveStyle({ color: "#c0392b" });
     expect(screen.getByText("bare torso, t-shirt only")).toBeTruthy();
   });
 
@@ -270,7 +270,7 @@ describe("CheckResultView Gemini second opinion", () => {
 
     expect(screen.getByText("Safety Vest — Couldn't confirm")).toHaveStyle({ color: "#b8860b" });
     expect(screen.queryByText("no vest visible")).toBeNull();
-    expect(screen.queryByText(/Not seen/)).toBeNull();
+    expect(screen.queryByText(/Not worn/)).toBeNull();
   });
 
   it("does show an uncertain finding's reason — it tells the worker how to retake", async () => {
@@ -303,5 +303,70 @@ describe("CheckResultView Gemini second opinion", () => {
     expect(screen.getByText("PASS")).toBeTruthy();
     expect(screen.queryByText("What we checked")).toBeNull();
     expect(screen.queryByText(/Double-checked/)).toBeNull();
+  });
+});
+
+describe("CheckResultView item found but not worn", () => {
+  // A hard hat held in a hand: the detector found it, but it isn't on the
+  // person's head, so the server also lists it in missing_equipment
+  // (INSTRUCTIONS.md §3.1).
+  const HAT_IN_HAND: Detection = { class: "hardhat", confidence: 0.92, bbox: [100, 1000, 300, 1200] };
+  const VEST_WORN: Detection = { class: "safety_vest", confidence: 0.88, bbox: [50, 400, 450, 900] };
+
+  const FAIL_HAT_IN_HAND = makeResult({
+    verdict: "FAIL",
+    verdict_source: "detector+gemini",
+    detections: [HAT_IN_HAND, VEST_WORN],
+    missing_equipment: ["hardhat"],
+    explanation: "You're holding your hard hat instead of wearing it.",
+    verification: {
+      model: "gemini-2.5-flash",
+      elapsed_ms: 3900,
+      items: [
+        { item: "hardhat", status: "not_worn", confidence: 0.99, reason: "holding the hard hat in his hand" },
+      ],
+    },
+    gemini_invoked: true,
+  });
+
+  it("says the item was found but not counted, in amber, on a FAIL", async () => {
+    await render(<CheckResultView result={FAIL_HAT_IN_HAND} imageUri={null} />);
+
+    expect(screen.getByText("Hardhat — 92%, not counted as worn")).toHaveStyle({ color: "#b8860b" });
+    // An item that does count keeps its plain row.
+    expect(screen.getByText("Safety Vest — 88%")).toBeTruthy();
+    expect(screen.queryByText("Hardhat — 92%")).toBeNull();
+    // Still listed as missing, and Gemini's finding reads "Not worn" with its reason.
+    expect(screen.getByText("Missing equipment")).toBeTruthy();
+    expect(screen.getByText("Hardhat — Not worn")).toHaveStyle({ color: "#c0392b" });
+    expect(screen.getByText("holding the hard hat in his hand")).toBeTruthy();
+  });
+
+  it("draws its box in amber, and the items that count in green", async () => {
+    await render(<CheckResultView result={FAIL_HAT_IN_HAND} imageUri="file:///photo.jpg" />);
+    await measurePhoto(300, 1000, 2000);
+
+    expect(screen.getByTestId("bbox-hardhat-0")).toHaveStyle({ borderColor: "#b8860b" });
+    expect(screen.getByTestId("bbox-safety_vest-1")).toHaveStyle({ borderColor: "#1a7f37" });
+  });
+
+  it("says the same on NEEDS_REVIEW, when nobody could confirm it either way", async () => {
+    // Gemini off or unsure: the hard hat goes to the supervisor.
+    await render(
+      <CheckResultView
+        result={makeResult({
+          verdict: "NEEDS_REVIEW",
+          detections: [HAT_IN_HAND],
+          missing_equipment: ["hardhat"],
+        })}
+        imageUri={null}
+      />,
+    );
+
+    expect(
+      screen.getByText("Couldn't verify: Hardhat — ask your supervisor to confirm."),
+    ).toBeTruthy();
+    expect(screen.getByText("Hardhat — 92%, not counted as worn")).toHaveStyle({ color: "#b8860b" });
+    expect(screen.queryByText("Missing equipment")).toBeNull();
   });
 });
