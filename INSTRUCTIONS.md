@@ -168,9 +168,12 @@ Semantics the UI must respect:
 - `unverifiable_equipment` = required by the job but could not be checked
   from this photo (no training data for the class, or — on a FAIL — Gemini
   could not see it clearly) → **amber "verify manually"**, never a failure.
-- `gemini_invoked` is `true` when Gemini was called for the second opinion,
-  the explanation, or both. Response time ranges from under 1 s (detector
-  alone) to roughly 10 s (second opinion plus explanation).
+- `gemini_invoked` is `true` when the response holds Gemini's work: its
+  second opinion (`verification`), its explanation, or both. A FAIL whose
+  explanation is the built-in text, because Gemini is off or the call failed,
+  has `false` unless Gemini gave the second opinion. Response time ranges
+  from under 1 s (detector alone) to roughly 10 s (second opinion plus
+  explanation).
 - `bbox` = `[x1, y1, x2, y2]` in pixels of the uploaded image.
 - Errors: `400` bad image, `422` with `code: "unknown_job"` when the
   `job_category` doesn't exist or an admin has deactivated it since the app

@@ -254,12 +254,14 @@ async def compliance_check(
 
     explanation: str | None = None
     if result.verdict is Verdict.FAIL:
-        explanation = explain_failure(
+        explained = explain_failure(
             job_category=job_category,
             missing_equipment=result.missing_equipment,
             violations_detected=result.violations_detected,
         )
-        gemini_invoked = True
+        explanation = explained.text
+        # The built-in fallback (Gemini off, or the call failed) isn't Gemini's work.
+        gemini_invoked = gemini_invoked or explained.by_gemini
 
     logger.info(
         f"[{worker_id}{'' if signed_in else ', not signed in'}] "

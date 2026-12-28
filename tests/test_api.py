@@ -6,6 +6,7 @@ import pytest
 
 import src.api.routes as routes
 from src.inference.compliance import JobRequirements
+from src.inference.gemini_explainer import Explanation
 from src.inference.schemas import Detection, GeminiVerification, ItemStatus, ItemVerification
 from src.settings import settings
 from tests.conftest import FakePersonFinder, make_detection
@@ -125,8 +126,25 @@ class TestComplianceCheck:
         body = response.json()
         assert body["verdict"] == "FAIL"
         assert body["violations_detected"] == ["no_vest"]
-        assert body["gemini_invoked"] is True
         assert body["explanation"]  # fallback text present
+        # No key here, so the text is the built-in fallback: Gemini did nothing.
+        assert body["gemini_invoked"] is False
+
+    def test_fail_explained_by_gemini_is_flagged(
+        self, api_client, fake_detector, sample_image_bytes, monkeypatch
+    ) -> None:
+        monkeypatch.setattr(
+            routes, "explain_failure",
+            lambda **_: Explanation("No vest: passing vehicles may not see you.", True),
+        )
+        fake_detector.detections = [
+            make_detection("hardhat", 0.85),
+            make_detection("no_vest", 0.79),
+        ]
+        body = self._check(api_client, sample_image_bytes).json()
+        assert body["verdict"] == "FAIL"
+        assert body["explanation"] == "No vest: passing vehicles may not see you."
+        assert body["gemini_invoked"] is True
 
     def test_undetected_item_stays_review_when_gemini_unavailable(
         self, api_client, fake_detector, sample_image_bytes
@@ -229,6 +247,8 @@ class TestGeminiSecondOpinion:
         assert body["missing_equipment"] == ["safety_vest"]
         assert body["verdict_source"] == "detector+gemini"
         assert body["explanation"]
+        # The explanation is the fallback (no key), but Gemini gave the second opinion.
+        assert body["gemini_invoked"] is True
 
     def test_gemini_unsure_stays_review(
         self, api_client, fake_detector, sample_image_bytes, monkeypatch

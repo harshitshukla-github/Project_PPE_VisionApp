@@ -132,7 +132,14 @@ class ComplianceResponse(BaseModel):
     )
     model_used: str
     inference_time_ms: float
-    gemini_invoked: bool = False
+    gemini_invoked: bool = Field(
+        default=False,
+        description=(
+            "True when the response holds Gemini's work: the second opinion, "
+            "the explanation, or both. False for a FAIL explained by the "
+            "built-in text because Gemini was off or failed."
+        ),
+    )
     check_id: int | None = Field(
         default=None,
         description=(
